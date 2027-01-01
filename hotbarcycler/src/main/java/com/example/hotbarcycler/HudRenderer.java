@@ -1,16 +1,16 @@
 package com.example.hotbarcycler;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import static com.example.hotbarcycler.HudPart.*;
 
-/** Shared by the hotbar mixin and the layout screen. */
+/** Shared by the Fabric HUD layer and the layout screen. */
 public final class HudRenderer {
     private HudRenderer() {}
 
-    public static void outline(DrawContext g, int x, int y, int w, int h, int color) {
+    public static void outline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         g.fill(x, y, x + w, y + 1, color);
         g.fill(x, y + h - 1, x + w, y + h, color);
         g.fill(x, y, x + 1, y + h, color);
@@ -21,8 +21,8 @@ public final class HudRenderer {
         return Math.max(0, Math.min(255, alpha)) << 24 | 0x1B1B1B;
     }
 
-    private static ItemStack stack(MinecraftClient mc, int index) {
-        if (mc.player != null) return mc.player.getInventory().getStack(index);
+    private static ItemStack stack(Minecraft mc, int index) {
+        if (mc.player != null) return mc.player.getInventory().getItem(index);
         return switch (index) {
             case 0, 9 -> new ItemStack(Items.IRON_PICKAXE);
             case 1, 18 -> new ItemStack(Items.TORCH, 32);
@@ -31,9 +31,9 @@ public final class HudRenderer {
         };
     }
 
-    public static void draw(DrawContext g, MinecraftClient mc, HotbarCyclerConfig c,
+    public static void draw(GuiGraphicsExtractor g, Minecraft mc, HotbarCyclerConfig c,
                             HudPart part, Box box, boolean editing) {
-        var matrices = g.getMatrices();
+        var matrices = g.pose();
         matrices.pushMatrix();
         try {
             matrices.translate(box.x(), box.y());
@@ -80,7 +80,7 @@ public final class HudRenderer {
         }
     }
 
-    private static void slot(DrawContext g, MinecraftClient mc, Box box, ItemStack item, int x, int y,
+    private static void slot(GuiGraphicsExtractor g, Minecraft mc, Box box, ItemStack item, int x, int y,
                              int w, int h, int bg, int edge, boolean selected) {
         if (bg >>> 24 != 0) g.fill(x, y, x + w, y + h, bg);
         if (selected) g.fill(x, y, x + w, y + h, 0x3300AAFF);
@@ -88,13 +88,13 @@ public final class HudRenderer {
         if (!item.isEmpty()) {
             // Compensate for rectangular slots so icons and counts stay square.
             float size = Math.min(box.sx(), box.sy());
-            var m = g.getMatrices();
+            var m = g.pose();
             m.pushMatrix();
             try {
                 m.translate(x + w / 2f, y + h / 2f);
                 m.scale(size / box.sx(), size / box.sy());
-                g.drawItemWithoutEntity(item, -8, -8);
-                g.drawStackOverlay(mc.textRenderer, item, -8, -8);
+                g.fakeItem(item, -8, -8);
+                g.itemDecorations(mc.font, item, -8, -8);
             } finally {
                 m.popMatrix();
             }

@@ -15,8 +15,8 @@ import java.nio.file.Path;
  * All offsets are GUI (scaled) pixels.  +X = right,  +Y = down.
  */
 public class HotbarCyclerConfig {
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("hotbarcycler");
 
-    // ── Column Preview ────────────────────────────────────────────────────────
     public boolean showColumnPreview       = true;
     public boolean showEmptyColumns        = false;
     public int     columnPreviewOffsetX    = 129;
@@ -27,14 +27,12 @@ public class HotbarCyclerConfig {
     /** 0 = transparent style. 255 = solid dark fill. */
     public int     columnPreviewAlpha = 0;
 
-    // ── Row Indicator ─────────────────────────────────────────────────────────
     public boolean showRowIndicator        = true;
     public int     rowIndicatorOffsetX     = 0;
     public int     rowIndicatorOffsetY     = 0;
     public int     rowIndicatorSquareW     = 5;
     public int     rowIndicatorSquareH     = 5;
 
-    // ── Inventory Overlay ─────────────────────────────────────────────────────
     /** X offset from screen centre for the overlay panel. */
     public int     inventoryOverlayOffsetX = 0;
     /** Y offset from screen centre for the overlay panel. */
@@ -50,7 +48,6 @@ public class HotbarCyclerConfig {
     /** 0 = transparent style. 255 = solid dark fill. */
     public int     inventoryOverlayAlpha = 0;
 
-    // ── Persistence ──────────────────────────────────────────────────────────
     private static final Gson   GSON      = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "hotbarcycler.json";
     private static HotbarCyclerConfig instance;
@@ -80,7 +77,7 @@ public class HotbarCyclerConfig {
                 HotbarCyclerConfig cfg = GSON.fromJson(r, HotbarCyclerConfig.class);
                 if (cfg != null) return cfg;
             } catch (IOException | com.google.gson.JsonParseException e) {
-                HotbarCyclerMod.LOGGER.warn("Failed to load config, using defaults: {}", e.getMessage());
+                LOGGER.warn("Failed to load config, using defaults: {}", e.getMessage());
             }
         }
         HotbarCyclerConfig cfg = new HotbarCyclerConfig();
@@ -96,7 +93,7 @@ public class HotbarCyclerConfig {
                 GSON.toJson(this, w);
             }
         } catch (IOException e) {
-            HotbarCyclerMod.LOGGER.warn("Failed to save config: {}", e.getMessage());
+            LOGGER.warn("Failed to save config: {}", e.getMessage());
         }
     }
 

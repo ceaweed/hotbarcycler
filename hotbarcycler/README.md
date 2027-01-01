@@ -1,14 +1,14 @@
-# Hotbar Cycler
+# Hotbar Cycler for Minecraft 26.3 (Fabric)
 
 Switch tools, swap a whole row of supplies, or check your inventory without opening the inventory screen. Hotbar Cycler adds eight assignable controls and three movable HUD elements to Minecraft Java Edition.
 
 ## Install
 
-1. Choose the Fabric build that matches your Minecraft version. For source code, select the matching branch [1.20.1](https://github.com/ceaweed/hotbarcycler/tree/1.20.1), [1.21.1](https://github.com/ceaweed/hotbarcycler/tree/1.21.1), [1.21.10](https://github.com/ceaweed/hotbarcycler/tree/1.21.10), or [1.21.11](https://github.com/ceaweed/hotbarcycler/tree/1.21.11).
+1. Use Java 25 and the Hotbar Cycler JAR for Minecraft 26.3. The 26.x branches are [26.1](https://github.com/ceaweed/hotbarcycler/tree/26.1), [26.2](https://github.com/ceaweed/hotbarcycler/tree/26.2), [26.3](https://github.com/ceaweed/hotbarcycler/tree/26.3), [26.4](https://github.com/ceaweed/hotbarcycler/tree/26.4).
 2. Install Fabric Loader and the matching Fabric API. Put **one** Hotbar Cycler mod JAR in your instance’s `mods` folder. Remove the previous Hotbar Cycler JAR when upgrading.
 3. Start the Fabric profile. Mod Menu is optional and gives you another way to open the settings screen.
 
-**Multiplayer on 1.21.1** requires Hotbar Cycler on the server as well as the client. That branch sends cycling requests to the server. The other three branches use standard inventory swap actions.
+This is a client-side mod. Inventory cycling uses normal Minecraft swap actions. It pauses when a screen or container is open and in spectator mode.
 
 ## Set up your controls
 
@@ -37,7 +37,7 @@ For a controller, use your controller mod’s binding screen or map buttons to t
 
 ## Customize the HUD
 
-Open **Open Settings** in a world or choose Hotbar Cycler’s settings in Mod Menu. The editor shows all three elements, including ones hidden during gameplay. It uses your inventory in a world and example items from the main menu.
+Press **Open Settings** in a world or choose Hotbar Cycler’s settings in Mod Menu. The editor shows all three elements, including ones hidden during gameplay. It uses your inventory in a world and example items from the main menu.
 
 Click a preview to select it. If two previews overlap, use the upper-left button to cycle through **Column**, **Row**, and **Inventory**. The selected element has a gold outline. Hover over a handle to highlight the edge you’ll change.
 
@@ -65,4 +65,4 @@ Choose **Back to layout** to preview changes. **Save** applies all edits. **Canc
 
 ## Build from source
 
-Check out the branch for your Minecraft version. From the `hotbarcycler` project directory, run `gradlew.bat build` on Windows or `sh gradlew build` on macOS or Linux. Use Java 17 for Minecraft 1.20.1 and Java 21 for the 1.21 branches. Find the mod JAR in `build/libs`. Skip the `-sources.jar` file.
+Check out the branch for your Minecraft version. From the `hotbarcycler` project directory, run `gradlew.bat build` on Windows or `sh gradlew build` on macOS or Linux. Use JDK 25. The build runs layout and inventory rotation tests. Find the mod JAR in `build/libs`. Skip the `-sources.jar` file.
