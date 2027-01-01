@@ -15,9 +15,8 @@ public class HotbarCyclerConfigScreen extends Screen {
     private final HotbarCyclerConfig draft = HotbarCyclerConfig.get().copy();
     private HudPart selected = HudPart.COLUMN;
     private boolean options, bottom;
-    private Handle handle, hover;
-    private Box start;
-    private double pressX, pressY;
+    private Handle hover;
+    private final HudDrag drag = new HudDrag();
     private int barY;
     private Button picker;
 
@@ -47,7 +46,7 @@ public class HotbarCyclerConfigScreen extends Screen {
     }
 
     @Override protected void init() {
-        start = null;
+        drag.cancel();
         int cx = width / 2;
         if (options) {
             settings(cx, height / 2 - 78);
@@ -152,15 +151,10 @@ public class HotbarCyclerConfigScreen extends Screen {
 
     @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent click, boolean doubled) {
         double x = click.x(), y = click.y();
-        int button = click.button();
-        if (!options && button == 0 && !overBar(x, y)) {
+        if (!options && !overBar(x, y)) {
             HudPart p = hit(x, y);
-            if (p != null) {
+            if (p != null && drag.press(click, p, box(p))) {
                 select(p);
-                start = box(p);
-                handle = start.handle(x, y);
-                pressX = x;
-                pressY = y;
                 return true;
             }
         }
@@ -168,23 +162,15 @@ public class HotbarCyclerConfigScreen extends Screen {
     }
 
     @Override public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent click, double dx, double dy) {
-        double x = click.x(), y = click.y();
-        int button = click.button();
-        if (start == null || button != 0) return super.mouseDragged(click, dx, dy);
-        double mx = x - pressX, my = y - pressY;
-        selected.drag(draft, width, height, start, handle, mx, my);
-        return true;
+        return drag.move(click, draft, width, height) || super.mouseDragged(click, dx, dy);
     }
 
     @Override public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent click) {
-        double x = click.x(), y = click.y();
-        int button = click.button();
-        if (start != null && button == 0) { start = null; return true; }
-        return super.mouseReleased(click);
+        return drag.release(click, draft, width, height) || super.mouseReleased(click);
     }
 
     @Override public boolean mouseScrolled(double x, double y, double horizontal, double amount) {
-        if (options || start != null || amount == 0 || overBar(x, y)) return false;
+        if (options || drag.active() || amount == 0 || overBar(x, y)) return false;
         HudPart p = hit(x, y);
         if (p == null) return false;
         select(p);
@@ -205,11 +191,11 @@ public class HotbarCyclerConfigScreen extends Screen {
                 for (int i = 0; i < 9; i++)
                     HudRenderer.outline(g, cx - 90 + 20 * i, height - 21, 20, 20, 0x88999999);
             }
-            hover = start != null ? handle : !overBar(mx, my) && box(selected).contains(mx, my)
+            hover = drag.active() ? drag.handle() : !overBar(mx, my) && box(selected).contains(mx, my)
                     ? box(selected).handle(mx, my) : null;
             for (HudPart p : HudPart.values()) if (p != selected) drawPart(g, p, 0x998CCBFF);
             drawPart(g, selected, 0xFFFFDC73);
-            if (start == null) {
+            if (!drag.active()) {
                 g.fill(cx - 156, barY - 3, cx + 156, barY + 58, 0xEB11151D);
                 text(g, Math.round(Math.max(box(selected).sx(), box(selected).sy()) * 100) + "%", cx + 34, barY + 28, 0xFFFFDC73);
                 text(g, "Move: center   Axis: edge   Scale: corner / wheel", cx, barY + 46, 0xFFFFFFFF);
