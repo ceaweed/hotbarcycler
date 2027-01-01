@@ -3,10 +3,10 @@ package com.example.hotbarcycler.screen;
 import com.example.hotbarcycler.*;
 import com.example.hotbarcycler.HudPart.Box;
 import com.example.hotbarcycler.HudPart.Handle;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.network.chat.Component;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
@@ -19,31 +19,31 @@ public class HotbarCyclerConfigScreen extends Screen {
     private Box start;
     private double pressX, pressY;
     private int barY;
-    private ButtonWidget picker;
+    private Button picker;
 
     public HotbarCyclerConfigScreen(Screen parent) {
-        super(Text.literal("Hotbar Cycler"));
+        super(Component.literal("Hotbar Cycler"));
         this.parent = parent;
     }
 
-    @Override public boolean shouldPause() { return false; }
+    @Override public boolean isPauseScreen() { return false; }
 
-    @Override public void close() {
+    @Override public void onClose() {
         if (options) {
             options = false;
             rebuild();
-        } else client.setScreen(parent);
+        } else minecraft.setScreen(parent);
     }
 
     private void rebuild() {
         setFocused(null);
-        clearChildren();
+        clearWidgets();
         init();
     }
 
-    private ButtonWidget button(String label, int x, int y, int w, Runnable action) {
-        return addDrawableChild(ButtonWidget.builder(Text.literal(label), b -> action.run())
-                .dimensions(x, y, w, 20).build());
+    private Button button(String label, int x, int y, int w, Runnable action) {
+        return addRenderableWidget(Button.builder(Component.literal(label), b -> action.run())
+                .bounds(x, y, w, 20).build());
     }
 
     @Override protected void init() {
@@ -61,8 +61,8 @@ public class HotbarCyclerConfigScreen extends Screen {
         });
         button("Options", x + 82, y, 56, () -> { options = true; rebuild(); });
         button("Reset", x + 140, y, 46, this::resetPlacement);
-        button("Save", x + 188, y, 54, () -> { draft.apply(); close(); });
-        button("Cancel", x + 244, y, 62, this::close);
+        button("Save", x + 188, y, 54, () -> { draft.apply(); onClose(); });
+        button("Cancel", x + 244, y, 62, this::onClose);
         y += 22;
         button("Left", x, y, 34, () -> move(-1, 0));
         button("Right", x + 36, y, 36, () -> move(1, 0));
@@ -75,7 +75,7 @@ public class HotbarCyclerConfigScreen extends Screen {
 
     private void select(HudPart part) {
         selected = part;
-        picker.setMessage(Text.literal(part.label));
+        picker.setMessage(Component.literal(part.label));
     }
 
     private void resetPlacement() {
@@ -85,22 +85,22 @@ public class HotbarCyclerConfigScreen extends Screen {
 
     private void step(String label, int y, IntSupplier get, IntConsumer set, int min, int max, int delta) {
         int x = width / 2 - 112;
-        ButtonWidget value = button(label + ": " + get.getAsInt(), x + 26, y, 172, () -> {});
+        Button value = button(label + ": " + get.getAsInt(), x + 26, y, 172, () -> {});
         value.active = false;
         for (int sign : new int[]{-1, 1}) {
             button(sign < 0 ? "-" : "+", sign < 0 ? x : x + 200, y, 24, () -> {
                 set.accept(Math.max(min, Math.min(max, get.getAsInt() + delta * sign)));
-                value.setMessage(Text.literal(label + ": " + get.getAsInt()));
+                value.setMessage(Component.literal(label + ": " + get.getAsInt()));
             });
         }
     }
 
     private void toggle(String label, int y, java.util.function.BooleanSupplier get, Runnable flip) {
-        java.util.function.Supplier<Text> msg = () -> Text.literal(label + (get.getAsBoolean() ? ": On" : ": Off"));
-        addDrawableChild(ButtonWidget.builder(msg.get(), b -> {
+        java.util.function.Supplier<Component> msg = () -> Component.literal(label + (get.getAsBoolean() ? ": On" : ": Off"));
+        addRenderableWidget(Button.builder(msg.get(), b -> {
             flip.run();
             b.setMessage(msg.get());
-        }).dimensions(width / 2 - 112, y, 224, 20).build());
+        }).bounds(width / 2 - 112, y, 224, 20).build());
     }
 
     private void settings(int cx, int y) {
@@ -125,7 +125,7 @@ public class HotbarCyclerConfigScreen extends Screen {
                 step("Opacity / 255", y + 72, () -> c.inventoryOverlayAlpha, n -> c.inventoryOverlayAlpha = n, 0, 255, 15);
             }
         }
-        button("Back to layout", cx - 112, y + 132, 224, this::close);
+        button("Back to layout", cx - 112, y + 132, 224, this::onClose);
     }
 
     private Box box(HudPart p) { return p.box(draft, width, height); }
@@ -150,7 +150,7 @@ public class HotbarCyclerConfigScreen extends Screen {
         return Math.abs(x - width / 2) <= 156 && y >= barY - 3 && y < barY + 58;
     }
 
-    @Override public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
+    @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent click, boolean doubled) {
         double x = click.x(), y = click.y();
         int button = click.button();
         if (!options && button == 0 && !overBar(x, y)) {
@@ -167,7 +167,7 @@ public class HotbarCyclerConfigScreen extends Screen {
         return super.mouseClicked(click, doubled);
     }
 
-    @Override public boolean mouseDragged(net.minecraft.client.gui.Click click, double dx, double dy) {
+    @Override public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent click, double dx, double dy) {
         double x = click.x(), y = click.y();
         int button = click.button();
         if (start == null || button != 0) return super.mouseDragged(click, dx, dy);
@@ -176,7 +176,7 @@ public class HotbarCyclerConfigScreen extends Screen {
         return true;
     }
 
-    @Override public boolean mouseReleased(net.minecraft.client.gui.Click click) {
+    @Override public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent click) {
         double x = click.x(), y = click.y();
         int button = click.button();
         if (start != null && button == 0) { start = null; return true; }
@@ -192,15 +192,15 @@ public class HotbarCyclerConfigScreen extends Screen {
         return true;
     }
 
-    @Override public void renderBackground(DrawContext g, int mx, int my, float delta) {}
+    @Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float delta) {}
 
-    @Override public void render(DrawContext g, int mx, int my, float delta) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, options ? 0xDF11151D : 0x5511151D);
         int cx = width / 2;
         if (options) {
             text(g, selected.label + " options", cx, height / 2 - 98, 0xFFFFDC73);
         } else {
-            if (client.player == null) {
+            if (minecraft.player == null) {
                 for (int i = 0; i < 9; i++)
                     HudRenderer.outline(g, cx - 90 + 20 * i, height - 21, 20, 20, 0x88999999);
             }
@@ -214,16 +214,16 @@ public class HotbarCyclerConfigScreen extends Screen {
                 text(g, "Move: center   Axis: edge   Scale: corner / wheel", cx, barY + 46, 0xFFFFFFFF);
             } else return;
         }
-        super.render(g, mx, my, delta);
+        super.extractRenderState(g, mx, my, delta);
     }
 
-    private void text(DrawContext g, String message, int x, int y, int color) {
-        g.drawCenteredTextWithShadow(textRenderer, Text.literal(message), x, y, color);
+    private void text(GuiGraphicsExtractor g, String message, int x, int y, int color) {
+        g.centeredText(font, Component.literal(message), x, y, color);
     }
 
-    private void drawPart(DrawContext g, HudPart p, int color) {
+    private void drawPart(GuiGraphicsExtractor g, HudPart p, int color) {
         Box b = box(p);
-        HudRenderer.draw(g, client, draft, p, b, true);
+        HudRenderer.draw(g, minecraft, draft, p, b, true);
         int right = b.x() + b.w(), base = b.y() + b.h();
         HudRenderer.outline(g, b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, color);
         if (p != selected) return;
