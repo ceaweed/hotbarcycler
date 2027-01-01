@@ -165,4 +165,10 @@ public class HotbarCyclerClient implements ClientModInitializer {
         return KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 id, InputUtil.Type.KEYSYM, InputUtil.UNKNOWN_KEY.getCode(), CATEGORY));
     }
+
+    // Keep temporary keybind toggles when only the layout changed.
+    static void updateVisibility(HotbarCyclerConfig before, HotbarCyclerConfig after) {
+        if (before.showColumnPreview != after.showColumnPreview) columnPreviewVisible = after.showColumnPreview;
+        if (before.showRowIndicator != after.showRowIndicator) rowIndicatorVisible = after.showRowIndicator;
+    }
 }
