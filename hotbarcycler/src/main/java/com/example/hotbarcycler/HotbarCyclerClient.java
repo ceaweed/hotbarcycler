@@ -91,7 +91,14 @@ public class HotbarCyclerClient implements ClientModInitializer {
     private static void visibility(HudPart part, KeyMapping key, HotbarCyclerConfig c) {
         boolean press = key.consumeClick();
         while (key.consumeClick()) { /* combine repeated events within one tick */ }
-        state[part.ordinal()].input(c.mode(part), key.isDown(), press, now(), c.duration);
+        int face = switch (part) {
+            case COLUMN -> Pad.X;
+            case ROW -> Pad.Y;
+            case INVENTORY -> Pad.A;
+        };
+        boolean shortcut = c.padPreviews && Pad.down(Pad.modifier(c));
+        state[part.ordinal()].input(c.mode(part), key.isDown() || (shortcut && Pad.down(face)),
+                press || (shortcut && Pad.pressed(face)), now(), c.duration);
     }
 
     private static void tick(Minecraft client) {
@@ -115,7 +122,7 @@ public class HotbarCyclerClient implements ClientModInitializer {
         visibility(HudPart.COLUMN, toggleColumnPreviewKey, c);
         visibility(HudPart.ROW, toggleRowIndicatorKey, c);
         visibility(HudPart.INVENTORY, toggleInventoryOverlayKey, c);
-        if (c.wheel && Pad.down(Pad.RS)) {
+        if (c.wheel && Pad.down(Pad.wheel(c))) {
             wheelOpen = true;
             wheelTarget = Pad.direction;
             return;
@@ -126,7 +133,7 @@ public class HotbarCyclerClient implements ClientModInitializer {
             wheelTarget = -1;
             return;
         }
-        boolean modified = c.modifier && Pad.down(Pad.LS);
+        boolean modified = c.modifier && Pad.down(Pad.modifier(c));
         if (nextHotbarKey.consumeClick() || (modified && Pad.pressed(Pad.RIGHT))) cycle(client, c, -1, true);
         if (prevHotbarKey.consumeClick() || (modified && Pad.pressed(Pad.LEFT))) cycle(client, c, -1, false);
         int col = client.player.getInventory().getSelectedSlot();
@@ -158,7 +165,9 @@ public class HotbarCyclerClient implements ClientModInitializer {
             }
         }
         long time = now();
-        for (Cycling.Visibility preview : state) preview.pulse(time, c.duration);
+        for (HudPart part : HudPart.values())
+            state[part.ordinal()].afterSwap(time, c.duration, c.autoHide && part == HudPart.INVENTORY
+                    && c.inventoryMode == HotbarCyclerConfig.Mode.TOGGLE);
         if (c.clickSound) client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.3f, 0.3f));
     }
 
