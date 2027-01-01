@@ -17,7 +17,6 @@ public final class Cycling {
         return 0;
     }
 
-    // The row wheel and direct bindings address logical pages, including empty ones.
     public static int distance(int current, int target) {
         int delta = (target - current + 4) % 4;
         return delta == 3 ? -1 : delta;
@@ -42,6 +41,10 @@ public final class Cycling {
             held = down;
             if (pressed && mode == HotbarCyclerConfig.Mode.TOGGLE) toggled = !toggled;
             if (pressed && mode == HotbarCyclerConfig.Mode.TIMED) pulse(now, seconds);
+        }
+        public void afterSwap(long now, int seconds, boolean autoHide) {
+            if (autoHide) toggled = false;
+            pulse(now, seconds);
         }
         public void pulse(long now, int seconds) {
             changed = now;
