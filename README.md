@@ -1,68 +1,95 @@
-# Hotbar Cycler
+# Hotbar Cycler for Minecraft 1.20.1 (Fabric)
 
-Switch tools, swap a whole row of supplies, or check your inventory without opening the inventory screen. Hotbar Cycler adds eight assignable controls and three movable HUD elements to Minecraft Java Edition.
+Keep a pickaxe, torches, food and a shovel in one column. Cycle through them without opening your inventory, or change all nine hotbar slots together. The on-screen previews show what you can reach next.
 
-## Install
+## Install the right build
 
-1. Choose the Fabric build that matches your Minecraft version. For source code, select the matching branch [1.20.1](https://github.com/ceaweed/hotbarcycler/tree/1.20.1), [1.21.1](https://github.com/ceaweed/hotbarcycler/tree/1.21.1), [1.21.10](https://github.com/ceaweed/hotbarcycler/tree/1.21.10), or [1.21.11](https://github.com/ceaweed/hotbarcycler/tree/1.21.11).
-2. Install Fabric Loader and the matching Fabric API. Put **one** Hotbar Cycler mod JAR in your instance’s `mods` folder. Remove the previous Hotbar Cycler JAR when upgrading.
-3. Start the Fabric profile. Mod Menu is optional and gives you another way to open the settings screen.
+1. Install Fabric Loader and Fabric API for your Minecraft version. Back up `config/hotbarcycler.json` before trying the beta.
+2. Put **one** matching Hotbar Cycler JAR in your instance's `mods` folder. Replace the old JAR. For Minecraft 26.4.1 use the separate 26.4.1 build.
+3. Open **Options > Controls > Key Binds > Hotbar Cycler**. The keys start unassigned. Bind **Open Settings**, **Column: Rotate Up**, **Column: Rotate Down** and **Toggle Inventory Overlay** first. Mod Menu is optional.
 
-**Multiplayer on 1.21.1** requires Hotbar Cycler on the server as well as the client. That branch sends cycling requests to the server. The other three branches use standard inventory swap actions.
-
-## Set up your controls
-
-Open **Options → Controls → Key Binds** and find **Hotbar Cycler**. The controls start unbound. Start with **Column: Rotate Up**, **Toggle Inventory Overlay**, and **Open Settings**.
-
-For a controller, use your controller mod’s binding screen or map buttons to the keyboard keys you assigned. For example, try D-pad up and down for column rotation and left and right for row cycling. Check for conflicts with existing controls. A controller mod that provides a menu cursor can also operate the layout editor.
-
-| Binding | What it does |
+| Minecraft source branches | Java |
 | --- | --- |
-| Next Hotbar Row | Brings the top inventory row into the hotbar and rotates all nine columns. |
-| Previous Hotbar Row | Rotates the rows in reverse. |
-| Column: Rotate Up | Brings the top item in the selected column into the hotbar. |
-| Column: Rotate Down | Brings the item directly above the hotbar into the selected slot. |
-| Open Settings | Opens the HUD editor while playing. |
-| Toggle Column Preview | Shows or hides the three slots above your selected hotbar slot. |
-| Toggle Row Indicator | Shows or hides the four squares marking your current row. |
-| Toggle Inventory Overlay | Shows your inventory and hotbar. Press again to hide them. |
+| [1.20.1](https://github.com/ceaweed/hotbarcycler/tree/1.20.1) | 17 |
+| [1.21.1](https://github.com/ceaweed/hotbarcycler/tree/1.21.1) · [1.21.10](https://github.com/ceaweed/hotbarcycler/tree/1.21.10) · [1.21.11](https://github.com/ceaweed/hotbarcycler/tree/1.21.11) | 21 |
+| [26.1](https://github.com/ceaweed/hotbarcycler/tree/26.1) · [26.2](https://github.com/ceaweed/hotbarcycler/tree/26.2) · [26.3](https://github.com/ceaweed/hotbarcycler/tree/26.3) · [26.4](https://github.com/ceaweed/hotbarcycler/tree/26.4) · [26.4.1](https://github.com/ceaweed/hotbarcycler/tree/26.4.1) | 25 |
 
-## Try it in a world
+For **1.21.1 multiplayer** install the matching mod on the server too. The other versions use normal client inventory swaps. Cycling changes actual inventory stacks and pauses in screens, containers and spectator mode. The game keeps running while you edit.
 
-1. Put a pickaxe in hotbar slot 1. Place a shovel, a stack of torches, and food in the first inventory column, from top to bottom.
-2. Close your inventory and select slot 1. The preview reads left to right in the same order as the column reads top to bottom.
-3. Press **Column: Rotate Up** once to equip the shovel. Press **Column: Rotate Down** to get the pickaxe back. The other eight hotbar slots stay put.
-4. Try **Next Hotbar Row** and **Previous Hotbar Row** to switch all nine slots together. Cycling moves the actual stacks, including empty slots. Four turns in one direction return them to their starting positions if you make no other changes.
-5. Press **Toggle Inventory Overlay** to check your supplies while moving. This is a read-only preview. Use the regular inventory screen to rearrange individual stacks.
+## Try your first cycle
 
-## Customize the HUD
+Put a pickaxe in hotbar slot 1. Put a shovel, torches and food above it, from top to bottom. Select slot 1 and press **Column: Rotate Up**. The shovel moves into your hand. Press **Column: Rotate Down** to bring the pickaxe back. The other eight hotbar slots stay put.
 
-Open **Open Settings** in a world or choose Hotbar Cycler’s settings in Mod Menu. The editor shows all three elements, including ones hidden during gameplay. It uses your inventory in a world and example items from the main menu.
-
-Click a preview to select it. If two previews overlap, use the upper-left button to cycle through **Column**, **Row**, and **Inventory**. The selected element has a gold outline. Hover over a handle to highlight the edge you’ll change.
-
-| Action | Result |
+| Control | What it does |
 | --- | --- |
-| Drag the center | Move the preview. |
-| Drag the left or right edge | Change only the width. |
-| Drag the top or bottom edge | Change only the height. |
-| Drag any corner | Resize proportionally while keeping the opposite corner fixed. |
-| Scroll over a preview or use **− / +** | Resize proportionally. The percentage shows the larger axis scale. |
-| Use **Left**, **Right**, **Up**, or **Down** | Move by one GUI pixel per click. |
-| Choose **Bar: Base** or **Bar: Top** | Move the toolbar out of the way. |
-| Choose **Reset** | Restore the selected element’s default position and scale. |
+| Next / Previous Hotbar Row | Rotate all unlocked columns forward or backward. |
+| Select Hotbar Row 1 through 4 | Go directly to a numbered page. The current hotbar starts as page 1 on join. |
+| Column: Rotate Up / Down | Bring the top or bottom inventory stack into the selected hotbar slot. |
+| Toggle Column Preview | Show the three items above the selected slot. |
+| Toggle Row Indicator | Show four squares marking the active page. |
+| Toggle Inventory Overlay | Show the inventory without opening it. Press again to hide it. |
+| Open Settings | Edit your HUD and cycling preferences. |
 
-Choose **Options** for the selected element. **Column** controls visibility on join, empty columns, slot dimensions, and opacity. **Row** controls visibility on join and square dimensions. **Inventory** controls slot size, visible columns, hotbar spacing, and opacity. Keep **Visible columns** at **9** to see all 36 slots. Lower values hide columns on the right.
+The overlay is read-only. Open the regular inventory to rearrange stacks. Row numbers track rotations rather than saved loadouts. Changing columns, moving stacks or reconnecting can change what you find on a page.
 
-Choose **Back to layout** to preview changes. **Save** applies all edits. **Cancel** or **Esc** from the layout discards the draft. Pressing **Esc** inside Options returns to the layout. The game keeps running while you edit, so pick a safe spot first.
+## Arrange the HUD
 
-## Troubleshooting
+Click the column preview, row indicator or inventory panel. If they overlap, use the first button on the toolbar to cycle through them. The gold outline marks the selection. All three appear in the editor even if hidden during play.
 
-- **The column preview disappears.** Select **Column → Options → Show empty columns** to keep it visible even when the three slots are empty. Check the gameplay visibility toggle too.
-- **A preview covers the hotbar.** Select it using the upper-left button, then choose **Reset** and **Save**. Older layouts keep their saved offsets.
-- **Visibility changed when I rejoined.** Gameplay toggles are temporary. Use **Show on join** to set a default for the column preview or row indicator. The full overlay starts hidden on join.
-- **I want to back up my layout.** Copy `config/hotbarcycler.json` from your instance before upgrading.
+- Drag the center to move. Drag a side to stretch one axis. Drag a corner or scroll to resize proportionally.
+- The arrows named **Left**, **Right**, **Up** and **Down** move one GUI pixel. **-** and **+** scale the selection. The percentage shows the larger axis.
+- **Bar: Bottom** or **Bar: Top** moves the toolbar. **Reset** restores the selected position, anchor and scale.
+- Choose **Options** and use **Next** and **Previous** within a tab. Click a value to advance or use the arrows on either side. **Back to layout** previews the result.
+- **Undo** and **Redo** recall up to 40 edits in this session. **Save** applies the whole draft. **Cancel** or **Esc** on the layout discards it. Esc in Options returns to the layout.
 
-## Build from source
+### Preview
 
-Check out the branch for your Minecraft version. From the `hotbarcycler` project directory, run `gradlew.bat build` on Windows or `sh gradlew build` on macOS or Linux. Use Java 17 for Minecraft 1.20.1 and Java 21 for the 1.21 branches. Find the mod JAR in `build/libs`. Skip the `-sources.jar` file.
+Select a HUD element first. Choose how it appears during play.
+
+| Show | Behavior |
+| --- | --- |
+| Toggle | Press its assigned key to switch it on or off. Visible on join sets the starting state. |
+| Always | Keep the preview visible during gameplay. |
+| Hold | Only show it while its preview key is held. |
+| After cycling | Show it after a cycle or a press of its preview key. The timer is shared by timed previews. |
+| Hidden | Only show it in the editor. |
+
+Turn on **Keep empty preview** if you want to see empty column boxes. Choose vertical or horizontal layouts for Column and Row. The next page adjusts dimensions, border opacity and slot backgrounds.
+
+For Inventory, set **Visible columns** to 9 to show every slot. Smaller values hide right-hand columns. Additional pages include armor and offhand, the selected column, the next unlocked row, the accent color, classic gray slots and slot spacing. Item details show durability for damageable items and the total number of items of the same type in the 36 main slots. Different names and enchantments count together.
+
+### Layout
+
+Set the anchor to a screen corner, the center or the hotbar. Changing the anchor keeps the current position and changes how the preview follows window resizing. Turn on guides to line up with the center and hotbar, or grid snapping for even spacing. Use the movement buttons for finer adjustments. The Classic, Compact and Wide margins presets reposition all three elements. Try one and use Undo to return.
+
+### Cycling
+
+Skip empty rows or skip empty slots when rotating one column. A row counts as empty when its unlocked slots are empty. Direct page selection still reaches empty pages. Under **Locked hotbar slots**, click a number to switch between Free and Fixed. A fixed column stays put on row changes. You can still rotate it directly. A gold mark indicates a fixed slot in the inventory overlay.
+
+Feedback options add a click, a small preview movement or a fade on timed panel backgrounds and borders.
+
+### Gamepad
+
+Your existing controller mod can still map the regular keys. To use the built-in Windows controls, enable **Gamepad > XInput controls** with a compatible controller connected. This is optional and off by default. Use one mapping for each action to avoid duplicate input. The prompt setting changes labels only.
+
+| Xbox-style input | Action |
+| --- | --- |
+| Hold Back and press Start | Open the editor during play. |
+| Hold the left stick button + D-pad | With Stick + D-pad enabled, left/right cycles rows and up/down cycles the selected column. |
+| Hold the right stick button and tilt | With Row wheel enabled, up/right/down/left picks pages 1/2/3/4. Release to apply or center the stick to cancel. |
+| LB / RB in the editor | Select the previous or next element. |
+| D-pad / triggers in the editor | Move / resize. |
+| X / Y in the editor | Open Options / undo. |
+| Start / B in the editor | Save / cancel. |
+| LB / RB / Y in Options | Switch tabs / advance to the next page. |
+| D-pad up / down in Options | Select a setting. |
+| D-pad left / right or A | Change the selected value. |
+| B in Options | Return to the layout. |
+
+If your controller mod already handles menu input, leave XInput off and use its cursor or key bindings. The built-in controls do not replace a general gameplay controller mod.
+
+## Build and check
+
+Switch to the branch matching your game and enter the `hotbarcycler` directory. Run `gradlew.bat build` on Windows or `sh gradlew build` on Linux or macOS with the Java version listed above. The build runs standalone checks for the HUD layout, cycling and settings. Use the mod JAR in `build/libs`, excluding sources.
+
+For a quick game test, start in a spare world. Try a column and its reverse, lock slot 1 and cycle a row, drag and resize each preview, then save and reopen. Check the layout after a GUI scale change. Try the timed preview and switch back to Toggle if you prefer manual control.

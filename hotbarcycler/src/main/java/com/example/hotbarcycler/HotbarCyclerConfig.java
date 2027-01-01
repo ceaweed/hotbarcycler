@@ -16,7 +16,6 @@ import java.nio.file.Path;
  */
 public class HotbarCyclerConfig {
 
-    // ── Column Preview ────────────────────────────────────────────────────────
     public boolean showColumnPreview       = true;
     public boolean showEmptyColumns        = false;
     public int     columnPreviewOffsetX    = 129;
@@ -27,21 +26,19 @@ public class HotbarCyclerConfig {
     /** 0 = transparent style. 255 = solid dark fill. */
     public int     columnPreviewAlpha = 0;
 
-    // ── Row Indicator ─────────────────────────────────────────────────────────
     public boolean showRowIndicator        = true;
     public int     rowIndicatorOffsetX     = 0;
     public int     rowIndicatorOffsetY     = 0;
     public int     rowIndicatorSquareW     = 5;
     public int     rowIndicatorSquareH     = 5;
 
-    // ── Inventory Overlay ─────────────────────────────────────────────────────
     /** X offset from screen centre for the overlay panel. */
     public int     inventoryOverlayOffsetX = 0;
     /** Y offset from screen centre for the overlay panel. */
     public int     inventoryOverlayOffsetY = 0;
     /** Pixel size of each inventory slot. */
     public int     inventoryOverlaySlotSize = 20;
-    /** Number of slots per row (1–9). Vanilla inventory uses 9. */
+    /** Number of slots per row (1-9). Vanilla inventory uses 9. */
     public int     inventoryOverlaySlotsPerRow = 9;
     /** Extra pixels of gap between the 3 inventory rows and the hotbar row at the bottom. */
     public int     inventoryOverlayHotbarPadding = 6;
@@ -50,13 +47,60 @@ public class HotbarCyclerConfig {
     /** 0 = transparent style. 255 = solid dark fill. */
     public int     inventoryOverlayAlpha = 0;
 
-    // ── Persistence ──────────────────────────────────────────────────────────
     private static final Gson   GSON      = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "hotbarcycler.json";
     private static HotbarCyclerConfig instance;
 
+    private void normalize() {
+        if (columnMode == null) columnMode = Mode.TOGGLE;
+        if (rowMode == null) rowMode = Mode.TOGGLE;
+        if (inventoryMode == null) inventoryMode = Mode.TOGGLE;
+        if (columnAnchor == null) columnAnchor = Anchor.DEFAULT;
+        if (rowAnchor == null) rowAnchor = Anchor.DEFAULT;
+        if (inventoryAnchor == null) inventoryAnchor = Anchor.DEFAULT;
+        gap = Math.max(0, Math.min(12, gap));
+        grid = Math.max(2, Math.min(16, grid));
+        duration = Math.max(1, Math.min(15, duration));
+    }
+
     public float columnScaleY, rowScaleY, inventoryScaleY;
     public float columnScale = 1f, rowScale = 1f, inventoryScale = 1f;
+
+    // Keep old visibility fields so existing config files still load.
+    public enum Mode { TOGGLE, ALWAYS, HOLD, TIMED, OFF }
+    public enum Anchor { DEFAULT, TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, CENTER, HOTBAR }
+    public Mode columnMode = Mode.TOGGLE, rowMode = Mode.TOGGLE, inventoryMode = Mode.TOGGLE;
+    public Anchor columnAnchor = Anchor.DEFAULT, rowAnchor = Anchor.DEFAULT, inventoryAnchor = Anchor.DEFAULT;
+    public boolean showInventoryOnJoin, verticalColumn, horizontalRow, snap, guides;
+    public boolean skipEmptyRows, skipEmptySlots, clickSound, animate, fade;
+    public boolean highlightColumn, highlightNext, equipment, totals, vanillaStyle;
+    public boolean controller, modifier, wheel;
+    public int duration = 3, locked, accent, promptStyle, gap = 2, grid = 4;
+    public int columnBorder = 100, rowBorder = 100, inventoryBorder = 100;
+    public Mode mode(HudPart part) {
+        return switch (part) {
+            case COLUMN -> columnMode;
+            case ROW -> rowMode;
+            case INVENTORY -> inventoryMode;
+        };
+    }
+    public boolean initial(HudPart part) {
+        return switch (part) {
+            case COLUMN -> showColumnPreview;
+            case ROW -> showRowIndicator;
+            case INVENTORY -> showInventoryOnJoin;
+        };
+    }
+    public boolean locked(int slot) { return (locked & (1 << slot)) != 0; }
+    public int color() {
+        return switch (accent) {
+            case 1 -> 0xFFD35C;
+            case 2 -> 0x54F5BB;
+            case 3 -> 0xF28FBC;
+            case 4 -> 0xFFFFFF;
+            default -> 0x00AAFF;
+        };
+    }
 
     public HotbarCyclerConfig copy() {
         return GSON.fromJson(GSON.toJson(this), HotbarCyclerConfig.class);
@@ -78,7 +122,7 @@ public class HotbarCyclerConfig {
         if (Files.exists(path)) {
             try (Reader r = Files.newBufferedReader(path)) {
                 HotbarCyclerConfig cfg = GSON.fromJson(r, HotbarCyclerConfig.class);
-                if (cfg != null) return cfg;
+                if (cfg != null) { cfg.normalize(); return cfg; }
             } catch (IOException | com.google.gson.JsonParseException e) {
                 HotbarCyclerMod.LOGGER.warn("Failed to load config, using defaults: {}", e.getMessage());
             }
