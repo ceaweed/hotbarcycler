@@ -1,360 +1,242 @@
 package com.example.hotbarcycler.screen;
 
-import com.example.hotbarcycler.HotbarCyclerConfig;
+import com.example.hotbarcycler.*;
+import com.example.hotbarcycler.HudPart.Box;
+import com.example.hotbarcycler.HudPart.Handle;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
-import java.util.ArrayList;
-import java.util.List;
-
-/**
- * Tabbed settings screen.  Labels and descriptions are drawn inside
- * super.render() via a post-draw hook so they always appear on top of
- * the dark background overlay, fixing the invisible-text bug.
- */
 public class HotbarCyclerConfigScreen extends Screen {
-
-    // ── Layout ────────────────────────────────────────────────────────────────
-    private static final int TAB_W        = 118;
-    private static final int TAB_H        = 20;
-    private static final int BTN_W        = 150;
-    private static final int BTN_H        = 20;
-    private static final int FIELD_W      = 48;
-    private static final int FIELD_H      = 18;
-    /** Vertical space for one label + field + description line */
-    private static final int ITEM_H       = 42;
-    private static final int CONTENT_TOP  = 50;
-
-    // ── Colors ────────────────────────────────────────────────────────────────
-    private static final int C_WHITE   = 0xFFFFFF;
-    private static final int C_GOLD    = 0xFFD700;
-    private static final int C_GRAY    = 0xAAAAAA;
-    private static final int C_DIMGRAY = 0x777777;
-
-    // ── State ─────────────────────────────────────────────────────────────────
     private final Screen parent;
-    private int activeTab = 0;  // 0=Column  1=Row  2=Inventory
-
-    // ── Widgets per tab ───────────────────────────────────────────────────────
-    // Column Preview
-    private ButtonWidget    colShowBtn, colEmptyBtn;
-    private TextFieldWidget colOffX, colOffY, colSlotW, colSlotH, colAlpha;
-    // Row Indicator
-    private ButtonWidget    rowShowBtn;
-    private TextFieldWidget rowOffX, rowOffY, rowSqW, rowSqH;
-    // Inventory Overlay
-    private TextFieldWidget invOffX, invOffY, invSlotSize, invSlotsPerRow,
-                            invHotbarPad, invAlpha;
-
-    // ── Working booleans ──────────────────────────────────────────────────────
-    private boolean wColShow, wColEmpty, wRowShow;
-
-    // ── Post-render text entries (drawn AFTER super.render so they show on top)
-    private record LabelEntry(int cx, int y, String text, int color, boolean shadow) {}
-    private final List<LabelEntry> postLabels = new ArrayList<>();
-
-    // ─────────────────────────────────────────────────────────────────────────
+    private final HotbarCyclerConfig draft = HotbarCyclerConfig.get().copy();
+    private HudPart selected = HudPart.COLUMN;
+    private boolean options, bottom;
+    private Handle handle, hover;
+    private Box start;
+    private double pressX, pressY;
+    private int barY;
+    private ButtonWidget picker;
 
     public HotbarCyclerConfigScreen(Screen parent) {
-        super(Text.literal("Hotbar Cycler Settings"));
+        super(Text.literal("Hotbar Cycler"));
         this.parent = parent;
     }
 
-    @Override public boolean shouldCloseOnEsc() { return true; }
-    @Override public boolean shouldPause()      { return false; }
-    @Override public void close() { if (client != null) client.setScreen(parent); }
+    @Override public boolean shouldPause() { return false; }
 
-    // ── Init ──────────────────────────────────────────────────────────────────
+    @Override public void close() {
+        if (options) {
+            options = false;
+            rebuild();
+        } else client.setScreen(parent);
+    }
 
-    @Override
-    protected void init() {
-        postLabels.clear();
-        // Null-out all widget references so saveAndClose() guards work correctly
-        colShowBtn = null; colEmptyBtn = null;
-        colOffX = null; colOffY = null; colSlotW = null; colSlotH = null; colAlpha = null;
-        rowShowBtn = null;
-        rowOffX = null; rowOffY = null; rowSqW = null; rowSqH = null;
-        invOffX = null; invOffY = null; invSlotSize = null; invSlotsPerRow = null;
-        invHotbarPad = null; invAlpha = null;
+    private void rebuild() {
+        setFocused(null);
+        clearChildren();
+        init();
+    }
 
-        HotbarCyclerConfig cfg = HotbarCyclerConfig.get();
-        wColShow  = cfg.showColumnPreview;
-        wColEmpty = cfg.showEmptyColumns;
-        wRowShow  = cfg.showRowIndicator;
+    private ButtonWidget button(String label, int x, int y, int w, Runnable action) {
+        return addDrawableChild(ButtonWidget.builder(Text.literal(label), b -> action.run())
+                .dimensions(x, y, w, 20).build());
+    }
 
+    @Override protected void init() {
+        start = null;
         int cx = width / 2;
-
-        // ── Tab bar ──────────────────────────────────────────────────────────
-        String[] tabNames = {"Column Preview", "Row Indicator", "Inventory Overlay"};
-        int totalW  = tabNames.length * TAB_W + (tabNames.length - 1) * 2;
-        int tabStartX = cx - totalW / 2;
-        for (int t = 0; t < tabNames.length; t++) {
-            final int tab = t;
-            addDrawableChild(ButtonWidget.builder(Text.literal(tabNames[t]), b -> {
-                activeTab = tab; clearChildren(); init();
-            }).dimensions(tabStartX + t * (TAB_W + 2), 22, TAB_W, TAB_H).build());
+        if (options) {
+            settings(cx, height / 2 - 78);
+            return;
         }
-
-        // ── Tab content ──────────────────────────────────────────────────────
-        switch (activeTab) {
-            case 0 -> buildColumnTab(cfg, cx);
-            case 1 -> buildRowTab(cfg, cx);
-            case 2 -> buildInventoryTab(cfg, cx);
-        }
-
-        // ── Bottom buttons ───────────────────────────────────────────────────
-        int by = height - 26;
-        addDrawableChild(ButtonWidget.builder(Text.literal("Save & Close"),
-                b -> saveAndClose()).dimensions(cx - BTN_W - 4, by, BTN_W, BTN_H).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Cancel"),
-                b -> close()).dimensions(cx + 4, by, BTN_W, BTN_H).build());
-    }
-
-    // =========================================================================
-    // Tab builders
-    // =========================================================================
-
-    private void buildColumnTab(HotbarCyclerConfig cfg, int cx) {
-        int y = CONTENT_TOP;
-
-        // ── Visibility section ───────────────────────────────────────────────
-        sectionLabel("-- Visibility --", cx, y); y += 13;
-
-        colShowBtn = addToggle(cx, y, "Show Column Preview", wColShow, b -> {
-            wColShow = !wColShow; b.setMessage(toggleMsg("Show Column Preview", wColShow));
+        barY = bottom ? height - 61 : 4;
+        int x = cx - 153, y = barY;
+        picker = button(selected.label, x, y, 80, () -> {
+            HudPart[] parts = HudPart.values();
+            select(parts[(selected.ordinal() + 1) % parts.length]);
         });
-        smallLabel("Enables the 3-slot strip below the hotbar showing items above the selected slot.", cx, y + BTN_H + 2);
-        y += BTN_H + 14;
-
-        colEmptyBtn = addToggle(cx, y, "Show Empty Slots", wColEmpty, b -> {
-            wColEmpty = !wColEmpty; b.setMessage(toggleMsg("Show Empty Slots", wColEmpty));
-        });
-        smallLabel("When ON: strip stays visible even when all 3 column slots are empty.", cx, y + BTN_H + 2);
-        y += BTN_H + 18;
-
-        // ── Position section ─────────────────────────────────────────────────
-        sectionLabel("-- Position --", cx, y); y += 13;
-
-        fieldRow("Offset X  (horizontal, pixels)",
-                 "Offset Y  (vertical, pixels)",
-                 cx, y, cfg.columnPreviewOffsetX, cfg.columnPreviewOffsetY);
-        colOffX = fieldLeft; colOffY = fieldRight;
-        smallLabel("X shifts left(−)/right(+). Y shifts up(−)/down(+) from screen bottom-centre.", cx, y + FIELD_H + 4);
-        y += ITEM_H;
-
-        // ── Size section ─────────────────────────────────────────────────────
-        sectionLabel("-- Size --", cx, y); y += 13;
-
-        fieldRow("Slot Width  (pixels, min 16)",
-                 "Slot Height  (pixels, min 16)",
-                 cx, y, cfg.columnPreviewSlotWidth, cfg.columnPreviewSlotHeight);
-        colSlotW = fieldLeft; colSlotH = fieldRight;
-        smallLabel("Width and height of each slot box. Items are always 16×16, centred inside.", cx, y + FIELD_H + 4);
-        y += ITEM_H;
-
-        // ── Appearance section ───────────────────────────────────────────────
-        sectionLabel("-- Appearance --", cx, y); y += 13;
-
-        singleField("Background Opacity  (0 = no background   →   255 = dark opaque)",
-                    cx, y, cfg.columnPreviewAlpha);
-        colAlpha = fieldSingle;
-        smallLabel("0 = background hidden entirely. 255 = solid dark grey. Default: 204.", cx, y + FIELD_H + 4);
-    }
-
-    private void buildRowTab(HotbarCyclerConfig cfg, int cx) {
-        int y = CONTENT_TOP;
-
-        sectionLabel("-- Visibility --", cx, y); y += 13;
-
-        rowShowBtn = addToggle(cx, y, "Show Row Indicator", wRowShow, b -> {
-            wRowShow = !wRowShow; b.setMessage(toggleMsg("Show Row Indicator", wRowShow));
-        });
-        smallLabel("Toggles the 4 small squares to the left of the hotbar.", cx, y + BTN_H + 2);
-        smallLabel("The bright white square shows which inventory row is currently active.", cx, y + BTN_H + 11);
-        y += BTN_H + 22;
-
-        sectionLabel("-- Position --", cx, y); y += 13;
-
-        fieldRow("Offset X  (horizontal, pixels)",
-                 "Offset Y  (vertical, pixels)",
-                 cx, y, cfg.rowIndicatorOffsetX, cfg.rowIndicatorOffsetY);
-        rowOffX = fieldLeft; rowOffY = fieldRight;
-        smallLabel("X shifts the squares left(−)/right(+). Y shifts up(−)/down(+).", cx, y + FIELD_H + 4);
-        y += ITEM_H;
-
-        sectionLabel("-- Size --", cx, y); y += 13;
-
-        fieldRow("Square Width  (pixels, min 1)",
-                 "Square Height  (pixels, min 1)",
-                 cx, y, cfg.rowIndicatorSquareW, cfg.rowIndicatorSquareH);
-        rowSqW = fieldLeft; rowSqH = fieldRight;
-        smallLabel("Pixel dimensions of each square. Default: 5×5.", cx, y + FIELD_H + 4);
-    }
-
-    private void buildInventoryTab(HotbarCyclerConfig cfg, int cx) {
-        int y = CONTENT_TOP;
-
-        smallLabel("Toggle with the 'Toggle Inventory Overlay' keybind (Controls menu).", cx, y);
-        smallLabel("Shows all 36 inventory slots without opening the inventory screen.", cx, y + 9);
+        button("Options", x + 82, y, 56, () -> { options = true; rebuild(); });
+        button("Reset", x + 140, y, 46, this::resetPlacement);
+        button("Save", x + 188, y, 54, () -> { draft.apply(); close(); });
+        button("Cancel", x + 244, y, 62, this::close);
         y += 22;
-
-        sectionLabel("-- Position --", cx, y); y += 13;
-
-        fieldRow("Offset X  (horizontal, pixels)",
-                 "Offset Y  (vertical, pixels)",
-                 cx, y, cfg.inventoryOverlayOffsetX, cfg.inventoryOverlayOffsetY);
-        invOffX = fieldLeft; invOffY = fieldRight;
-        smallLabel("Moves the panel from screen centre. 0,0 = perfectly centred.", cx, y + FIELD_H + 4);
-        y += ITEM_H;
-
-        sectionLabel("-- Size --", cx, y); y += 13;
-
-        fieldRow("Slot Size  (pixels, min 16)",
-                 "Slots Per Row  (1 – 9)",
-                 cx, y, cfg.inventoryOverlaySlotSize, cfg.inventoryOverlaySlotsPerRow);
-        invSlotSize = fieldLeft; invSlotsPerRow = fieldRight;
-        smallLabel("Slot Size: box size in pixels. Slots Per Row: columns per row (vanilla=9).", cx, y + FIELD_H + 4);
-        y += ITEM_H;
-
-        sectionLabel("-- Hotbar Separator --", cx, y); y += 13;
-
-        singleField("Hotbar Padding  (extra pixels between inv rows and hotbar row)",
-                    cx, y, cfg.inventoryOverlayHotbarPadding);
-        invHotbarPad = fieldSingle;
-        smallLabel("Adds space between the 3 inventory rows and the hotbar row at the bottom. Default: 6.", cx, y + FIELD_H + 4);
-        y += ITEM_H;
-
-        sectionLabel("-- Appearance --", cx, y); y += 13;
-
-        singleField("Background Opacity  (0 = no background   →   255 = dark opaque)",
-                    cx, y, cfg.inventoryOverlayAlpha);
-        invAlpha = fieldSingle;
-        smallLabel("0 = panel background hidden. 255 = solid dark grey. Default: 221.", cx, y + FIELD_H + 4);
+        button("Left", x, y, 34, () -> move(-1, 0));
+        button("Right", x + 36, y, 36, () -> move(1, 0));
+        button("Up", x + 74, y, 30, () -> move(0, -1));
+        button("Down", x + 106, y, 36, () -> move(0, 1));
+        button("-", x + 144, y, 22, () -> zoom(-1));
+        button("+", x + 208, y, 22, () -> zoom(1));
+        button(bottom ? "Bar: Top" : "Bar: Base", x + 232, y, 74, () -> { bottom = !bottom; rebuild(); });
     }
 
-    // =========================================================================
-    // Render  — labels drawn AFTER super.render() so they sit on top of widgets
-    // =========================================================================
+    private void select(HudPart part) {
+        selected = part;
+        picker.setMessage(Text.literal(part.label));
+    }
 
-    @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        renderBackground(ctx);
+    private void resetPlacement() {
+        Box b = selected.box(new HotbarCyclerConfig(), width, height);
+        selected.place(draft, width, height, b.x(), b.y(), 1, 1);
+    }
 
-        // Draw title
-        ctx.drawCenteredTextWithShadow(textRenderer, title, width / 2, 7, C_WHITE);
+    private void step(String label, int y, IntSupplier get, IntConsumer set, int min, int max, int delta) {
+        int x = width / 2 - 112;
+        ButtonWidget value = button(label + ": " + get.getAsInt(), x + 26, y, 172, () -> {});
+        value.active = false;
+        for (int sign : new int[]{-1, 1}) {
+            button(sign < 0 ? "-" : "+", sign < 0 ? x : x + 200, y, 24, () -> {
+                set.accept(Math.max(min, Math.min(max, get.getAsInt() + delta * sign)));
+                value.setMessage(Text.literal(label + ": " + get.getAsInt()));
+            });
+        }
+    }
 
-        // Draw widgets (buttons, fields)
-        super.render(ctx, mouseX, mouseY, delta);
+    private void toggle(String label, int y, java.util.function.BooleanSupplier get, Runnable flip) {
+        java.util.function.Supplier<Text> msg = () -> Text.literal(label + (get.getAsBoolean() ? ": On" : ": Off"));
+        addDrawableChild(ButtonWidget.builder(msg.get(), b -> {
+            flip.run();
+            b.setMessage(msg.get());
+        }).dimensions(width / 2 - 112, y, 224, 20).build());
+    }
 
-        // Draw our labels LAST so they are never obscured by the background quad
-        for (LabelEntry e : postLabels) {
-            if (e.shadow()) {
-                ctx.drawCenteredTextWithShadow(textRenderer,
-                        Text.literal(e.text()), e.cx(), e.y(), e.color());
-            } else {
-                ctx.drawCenteredTextWithShadow(textRenderer,
-                        Text.literal(e.text()), e.cx(), e.y(), e.color());
+    private void settings(int cx, int y) {
+        var c = draft;
+        switch (selected) {
+            case COLUMN -> {
+                toggle("Show on join", y, () -> c.showColumnPreview, () -> c.showColumnPreview = !c.showColumnPreview);
+                toggle("Show empty columns", y + 24, () -> c.showEmptyColumns, () -> c.showEmptyColumns = !c.showEmptyColumns);
+                step("Slot width", y + 48, () -> c.columnPreviewSlotWidth, n -> c.columnPreviewSlotWidth = n, 16, 128, 1);
+                step("Slot height", y + 72, () -> c.columnPreviewSlotHeight, n -> c.columnPreviewSlotHeight = n, 16, 128, 1);
+                step("Opacity / 255", y + 96, () -> c.columnPreviewAlpha, n -> c.columnPreviewAlpha = n, 0, 255, 15);
+            }
+            case ROW -> {
+                toggle("Show on join", y, () -> c.showRowIndicator, () -> c.showRowIndicator = !c.showRowIndicator);
+                step("Square width", y + 24, () -> c.rowIndicatorSquareW, n -> c.rowIndicatorSquareW = n, 1, 64, 1);
+                step("Square height", y + 48, () -> c.rowIndicatorSquareH, n -> c.rowIndicatorSquareH = n, 1, 64, 1);
+            }
+            case INVENTORY -> {
+                step("Slot size", y, () -> c.inventoryOverlaySlotSize, n -> c.inventoryOverlaySlotSize = n, 16, 128, 1);
+                step("Visible columns", y + 24, () -> c.inventoryOverlaySlotsPerRow, n -> c.inventoryOverlaySlotsPerRow = n, 1, 9, 1);
+                step("Hotbar gap", y + 48, () -> c.inventoryOverlayHotbarPadding, n -> c.inventoryOverlayHotbarPadding = n, 0, 128, 1);
+                step("Opacity / 255", y + 72, () -> c.inventoryOverlayAlpha, n -> c.inventoryOverlayAlpha = n, 0, 255, 15);
             }
         }
+        button("Back to layout", cx - 112, y + 132, 224, this::close);
     }
 
-    // =========================================================================
-    // Save
-    // =========================================================================
+    private Box box(HudPart p) { return p.box(draft, width, height); }
 
-    private void saveAndClose() {
-        HotbarCyclerConfig cfg = HotbarCyclerConfig.get();
-
-        if (colShowBtn  != null) cfg.showColumnPreview       = wColShow;
-        if (colEmptyBtn != null) cfg.showEmptyColumns        = wColEmpty;
-        if (colOffX     != null) cfg.columnPreviewOffsetX    = parseInt(colOffX,    0);
-        if (colOffY     != null) cfg.columnPreviewOffsetY    = parseInt(colOffY,    0);
-        if (colSlotW    != null) cfg.columnPreviewSlotWidth  = Math.max(16, parseInt(colSlotW, 20));
-        if (colSlotH    != null) cfg.columnPreviewSlotHeight = Math.max(16, parseInt(colSlotH, 20));
-        if (colAlpha    != null) cfg.columnPreviewAlpha      = clamp(parseInt(colAlpha, 204), 0, 255);
-
-        if (rowShowBtn  != null) cfg.showRowIndicator        = wRowShow;
-        if (rowOffX     != null) cfg.rowIndicatorOffsetX     = parseInt(rowOffX,    0);
-        if (rowOffY     != null) cfg.rowIndicatorOffsetY     = parseInt(rowOffY,    0);
-        if (rowSqW      != null) cfg.rowIndicatorSquareW     = Math.max(1, parseInt(rowSqW, 5));
-        if (rowSqH      != null) cfg.rowIndicatorSquareH     = Math.max(1, parseInt(rowSqH, 5));
-
-        if (invOffX       != null) cfg.inventoryOverlayOffsetX      = parseInt(invOffX,       0);
-        if (invOffY       != null) cfg.inventoryOverlayOffsetY      = parseInt(invOffY,       0);
-        if (invSlotSize   != null) cfg.inventoryOverlaySlotSize     = Math.max(16, parseInt(invSlotSize, 20));
-        if (invSlotsPerRow != null) cfg.inventoryOverlaySlotsPerRow = clamp(parseInt(invSlotsPerRow, 9), 1, 9);
-        if (invHotbarPad  != null) cfg.inventoryOverlayHotbarPadding = Math.max(0, parseInt(invHotbarPad, 6));
-        if (invAlpha      != null) cfg.inventoryOverlayAlpha        = clamp(parseInt(invAlpha, 221), 0, 255);
-
-        cfg.save();
-        close();
+    private void move(int dx, int dy) {
+        Box b = box(selected);
+        selected.place(draft, width, height, b.x() + dx, b.y() + dy, b.sx(), b.sy());
     }
 
-    // =========================================================================
-    // Widget / label helpers
-    // =========================================================================
-
-    /** Gold section header centred on cx. */
-    private void sectionLabel(String text, int cx, int y) {
-        postLabels.add(new LabelEntry(cx, y, text, C_GOLD, true));
+    private void zoom(int direction) {
+        Box b = box(selected);
+        selected.zoom(draft, width, height, b, 1 + direction * .05 / Math.max(b.sx(), b.sy()));
     }
 
-    /** Small grey description line centred on cx. */
-    private void smallLabel(String text, int cx, int y) {
-        postLabels.add(new LabelEntry(cx, y, text, C_GRAY, false));
+    private HudPart hit(double x, double y) {
+        if (box(selected).contains(x, y)) return selected;
+        for (HudPart p : HudPart.values()) if (box(p).contains(x, y)) return p;
+        return null;
     }
 
-    private ButtonWidget addToggle(int cx, int y, String label, boolean state,
-                                   ButtonWidget.PressAction action) {
-        return addDrawableChild(ButtonWidget.builder(toggleMsg(label, state), action)
-                .dimensions(cx - BTN_W / 2, y, BTN_W, BTN_H).build());
+    private boolean overBar(double x, double y) {
+        return Math.abs(x - width / 2) <= 156 && y >= barY - 3 && y < barY + 58;
     }
 
-    // Scratch fields returned by fieldRow / singleField
-    private TextFieldWidget fieldLeft, fieldRight, fieldSingle;
+    @Override public boolean mouseClicked(double x, double y, int button) {
 
-    /**
-     * Places two labelled fields side by side.
-     * Left field centred at cx - 36;  right field centred at cx + 36.
-     * Labels appear 11px above each field.
-     */
-    private void fieldRow(String leftLabel, String rightLabel,
-                          int cx, int y, int leftVal, int rightVal) {
-        int lCx = cx - 36;
-        int rCx = cx + 36;
-        postLabels.add(new LabelEntry(lCx, y - 11, leftLabel,  C_WHITE, true));
-        postLabels.add(new LabelEntry(rCx, y - 11, rightLabel, C_WHITE, true));
-        fieldLeft  = mkField(lCx - FIELD_W / 2, y, leftVal);
-        fieldRight = mkField(rCx - FIELD_W / 2, y, rightVal);
+        if (!options && button == 0 && !overBar(x, y)) {
+            HudPart p = hit(x, y);
+            if (p != null) {
+                select(p);
+                start = box(p);
+                handle = start.handle(x, y);
+                pressX = x;
+                pressY = y;
+                return true;
+            }
+        }
+        return super.mouseClicked(x, y, button);
     }
 
-    /** Places a single centred labelled field. Label appears 11px above the field. */
-    private void singleField(String label, int cx, int y, int val) {
-        postLabels.add(new LabelEntry(cx, y - 11, label, C_WHITE, true));
-        fieldSingle = mkField(cx - FIELD_W / 2, y, val);
+    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+
+        if (start == null || button != 0) return super.mouseDragged(x, y, button, dx, dy);
+        double mx = x - pressX, my = y - pressY;
+        selected.drag(draft, width, height, start, handle, mx, my);
+        return true;
     }
 
-    private TextFieldWidget mkField(int x, int y, int value) {
-        TextFieldWidget f = new TextFieldWidget(textRenderer, x, y, FIELD_W, FIELD_H, Text.empty());
-        f.setText(String.valueOf(value));
-        f.setMaxLength(6);
-        f.setTextPredicate(s -> s.matches("-?\\d{0,5}"));
-        return addDrawableChild(f);
+    @Override public boolean mouseReleased(double x, double y, int button) {
+
+        if (start != null && button == 0) { start = null; return true; }
+        return super.mouseReleased(x, y, button);
     }
 
-    private static Text toggleMsg(String label, boolean on) {
-        return Text.literal(label + ": " + (on ? "§aON§r" : "§cOFF§r"));
+    @Override public boolean mouseScrolled(double x, double y, double amount) {
+        if (options || start != null || amount == 0 || overBar(x, y)) return false;
+        HudPart p = hit(x, y);
+        if (p == null) return false;
+        select(p);
+        zoom(amount > 0 ? 1 : -1);
+        return true;
     }
 
-    private static int parseInt(TextFieldWidget f, int fallback) {
-        try { return Integer.parseInt(f.getText().trim()); }
-        catch (NumberFormatException e) { return fallback; }
+
+
+    @Override public void render(DrawContext g, int mx, int my, float delta) {
+        g.fill(0, 0, width, height, options ? 0xDF11151D : 0x5511151D);
+        int cx = width / 2;
+        if (options) {
+            text(g, selected.label + " options", cx, height / 2 - 98, 0xFFFFDC73);
+        } else {
+            if (client.player == null) {
+                for (int i = 0; i < 9; i++)
+                    HudRenderer.outline(g, cx - 90 + 20 * i, height - 21, 20, 20, 0x88999999);
+            }
+            hover = start != null ? handle : !overBar(mx, my) && box(selected).contains(mx, my)
+                    ? box(selected).handle(mx, my) : null;
+            for (HudPart p : HudPart.values()) if (p != selected) drawPart(g, p, 0x998CCBFF);
+            drawPart(g, selected, 0xFFFFDC73);
+            if (start == null) {
+                g.fill(cx - 156, barY - 3, cx + 156, barY + 58, 0xEB11151D);
+                text(g, Math.round(Math.max(box(selected).sx(), box(selected).sy()) * 100) + "%", cx + 34, barY + 28, 0xFFFFDC73);
+                text(g, "Move: center   Axis: edge   Scale: corner / wheel", cx, barY + 46, 0xFFFFFFFF);
+            } else return;
+        }
+        super.render(g, mx, my, delta);
     }
 
-    private static int clamp(int v, int lo, int hi) {
-        return Math.max(lo, Math.min(hi, v));
+    private void text(DrawContext g, String message, int x, int y, int color) {
+        g.drawCenteredTextWithShadow(textRenderer, Text.literal(message), x, y, color);
+    }
+
+    private void drawPart(DrawContext g, HudPart p, int color) {
+        Box b = box(p);
+        HudRenderer.draw(g, client, draft, p, b, true);
+        int right = b.x() + b.w(), base = b.y() + b.h();
+        HudRenderer.outline(g, b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, color);
+        if (p != selected) return;
+        int x = b.x(), y = b.y();
+        int midX = x + b.w() / 2, midY = y + b.h() / 2;
+        int hot = 0xFF61F7EA;
+        for (Handle h : Handle.values()) {
+            if (h == Handle.MOVE) continue;
+            int px = h.dx < 0 ? x : h.dx > 0 ? right - 1 : midX;
+            int py = h.dy < 0 ? y : h.dy > 0 ? base - 1 : midY;
+            if (h == hover) {
+                if (h.dx != 0) g.fill(px - 1, y, px + 2, base, hot);
+                if (h.dy != 0) g.fill(x, py - 1, right, py + 2, hot);
+            }
+            int r = b.w() < 10 || b.h() < 10 ? 0 : 1;
+            g.fill(px - r, py - r, px + r + 1, py + r + 1, h == hover ? hot : color);
+        }
     }
 }
