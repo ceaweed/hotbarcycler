@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.example.hotbarcycler"
-version = "1.1.0-beta.3+mc${minecraft_version}"
+version = "1.1.0-beta.4+mc${minecraft_version}"
 base.archivesName = 'hotbarcycler'
 
 repositories {
@@ -27,7 +27,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 sourceSets.test.java.srcDirs = ['tests']
-['EditorTest', 'com.example.hotbarcycler.RotationTest'].each { entry ->
+['com.example.hotbarcycler.screen.DragTest', 'EditorTest', 'com.example.hotbarcycler.RotationTest'].each { entry ->
     def task = tasks.register("run${entry.tokenize('.').last()}", JavaExec) {
         dependsOn testClasses
         classpath = sourceSets.test.runtimeClasspath
