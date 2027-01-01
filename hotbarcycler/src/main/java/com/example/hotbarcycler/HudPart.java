@@ -35,7 +35,6 @@ public enum HudPart {
         }
     }
 
-
     public int slotWidth(HotbarCyclerConfig c) {
         return switch (this) {
             case COLUMN -> Math.max(16, c.columnPreviewSlotWidth);
@@ -59,26 +58,55 @@ public enum HudPart {
     public int baseWidth(HotbarCyclerConfig c) {
         int w = slotWidth(c);
         return switch (this) {
-            case COLUMN -> 3 * w + 4;
-            case ROW -> w;
-            case INVENTORY -> 10 + columns(c) * (w + 2);
+            case COLUMN -> c.verticalColumn ? w : 3 * w + 4;
+            case ROW -> c.horizontalRow ? 4 * w + 6 : w;
+            case INVENTORY -> 12 + Math.max(0, columns(c) - 1) * c.gap + columns(c) * w + (c.equipment ? w + 6 : 0);
         };
     }
 
     public int baseHeight(HotbarCyclerConfig c) {
         int h = slotHeight(c);
         return switch (this) {
-            case COLUMN -> h;
-            case ROW -> 4 * h + 6;
-            case INVENTORY -> 22 + 4 * h + Math.max(0, c.inventoryOverlayHotbarPadding);
+            case COLUMN -> c.verticalColumn ? 3 * h + 4 : h;
+            case ROW -> c.horizontalRow ? h : 4 * h + 6;
+            case INVENTORY -> 18 + 2 * c.gap + 4 * h + (c.totals ? 13 : 0) + Math.max(0, c.inventoryOverlayHotbarPadding);
         };
     }
 
-    private int anchorX(int sw, int w) {
+    public HotbarCyclerConfig.Anchor anchor(HotbarCyclerConfig c) {
+        return switch (this) {
+            case COLUMN -> c.columnAnchor;
+            case ROW -> c.rowAnchor;
+            case INVENTORY -> c.inventoryAnchor;
+        };
+    }
+
+    public void anchor(HotbarCyclerConfig c, HotbarCyclerConfig.Anchor value) {
+        switch (this) {
+            case COLUMN -> c.columnAnchor = value;
+            case ROW -> c.rowAnchor = value;
+            case INVENTORY -> c.inventoryAnchor = value;
+        }
+    }
+
+    private int anchorX(HotbarCyclerConfig c, int sw, int w) {
+        switch (anchor(c)) {
+            case TOP_LEFT, BOTTOM_LEFT: return 0;
+            case TOP_RIGHT, BOTTOM_RIGHT: return sw - w;
+            case CENTER, HOTBAR: return sw / 2 - w / 2;
+            default: break;
+        }
         return sw / 2 - (this == ROW ? 95 + w : w / 2);
     }
 
-    private int anchorY(int sh, int h) {
+    private int anchorY(HotbarCyclerConfig c, int sh, int h) {
+        switch (anchor(c)) {
+            case TOP_LEFT, TOP_RIGHT: return 0;
+            case BOTTOM_LEFT, BOTTOM_RIGHT: return sh - h;
+            case CENTER: return sh / 2 - h / 2;
+            case HOTBAR: return sh - 22 - h;
+            default: break;
+        }
         return switch (this) {
             case COLUMN -> sh - h;
             case ROW -> sh - 22 + (22 - h) / 2;
@@ -118,7 +146,7 @@ public enum HudPart {
         sx *= fit;
         sy *= fit;
         int w = Math.max(1, Math.round(bw * sx)), h = Math.max(1, Math.round(bh * sy));
-        return new Box(limit(anchorX(sw, w) + dx, sw - w), limit(anchorY(sh, h) + dy, sh - h), w, h, sx, sy);
+        return new Box(limit(anchorX(c, sw, w) + dx, sw - w), limit(anchorY(c, sh, h) + dy, sh - h), w, h, sx, sy);
     }
 
     private static float clampScale(float value) {
@@ -132,8 +160,8 @@ public enum HudPart {
             case INVENTORY -> { c.inventoryScale = sx; c.inventoryScaleY = sy; }
         }
         Box b = box(c, sw, sh);
-        int dx = limit(x, sw - b.w) - anchorX(sw, b.w);
-        int dy = limit(y, sh - b.h) - anchorY(sh, b.h);
+        int dx = limit(x, sw - b.w) - anchorX(c, sw, b.w);
+        int dy = limit(y, sh - b.h) - anchorY(c, sh, b.h);
         switch (this) {
             case COLUMN -> { c.columnPreviewOffsetX = dx; c.columnPreviewOffsetY = dy; }
             case ROW -> { c.rowIndicatorOffsetX = dx; c.rowIndicatorOffsetY = dy; }
@@ -149,7 +177,14 @@ public enum HudPart {
 
     public void drag(HotbarCyclerConfig c, int sw, int sh, Box b, Handle handle, double dx, double dy) {
         if (handle == Handle.MOVE) {
-            place(c, sw, sh, b.x + (int)Math.round(dx), b.y + (int)Math.round(dy), b.sx, b.sy);
+            int x = b.x + (int)Math.round(dx), y = b.y + (int)Math.round(dy);
+            if (c.snap && (dx != 0 || dy != 0)) {
+                int grid = Math.max(1, c.grid);
+                int cx = sw / 2 - b.w / 2, cy = sh / 2 - b.h / 2;
+                if (dx != 0) x = Math.abs(x - cx) <= 3 ? cx : Math.round((float)x / grid) * grid;
+                if (dy != 0) y = Math.abs(y - cy) <= 3 ? cy : Math.round((float)y / grid) * grid;
+            }
+            place(c, sw, sh, x, y, b.sx, b.sy);
             return;
         }
         int hx = handle.dx, hy = handle.dy;
