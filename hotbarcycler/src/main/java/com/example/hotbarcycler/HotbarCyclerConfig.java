@@ -39,7 +39,7 @@ public class HotbarCyclerConfig {
     public int     inventoryOverlayOffsetY = 0;
     /** Pixel size of each inventory slot. */
     public int     inventoryOverlaySlotSize = 20;
-    /** Number of slots per row (1-9). Vanilla inventory uses 9. */
+    /** Number of slots per row (1–9). Vanilla inventory uses 9. */
     public int     inventoryOverlaySlotsPerRow = 9;
     /** Extra pixels of gap between the 3 inventory rows and the hotbar row at the bottom. */
     public int     inventoryOverlayHotbarPadding = 6;
@@ -67,7 +67,6 @@ public class HotbarCyclerConfig {
     public float columnScaleY, rowScaleY, inventoryScaleY;
     public float columnScale = 1f, rowScale = 1f, inventoryScale = 1f;
 
-    // Keep old visibility fields so existing config files still load.
     public enum Mode { TOGGLE, ALWAYS, HOLD, TIMED, OFF }
     public enum Anchor { DEFAULT, TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, CENTER, HOTBAR }
     public Mode columnMode = Mode.TOGGLE, rowMode = Mode.TOGGLE, inventoryMode = Mode.TOGGLE;
@@ -75,6 +74,41 @@ public class HotbarCyclerConfig {
     public boolean showInventoryOnJoin, verticalColumn, horizontalRow, snap, guides;
     public boolean skipEmptyRows, skipEmptySlots, clickSound, animate, fade;
     public boolean highlightColumn, highlightNext, equipment, totals, vanillaStyle;
+    public boolean autoHide, textureSlots, padPreviews;
+    public int columnItems = 100, inventoryItems = 100, rowFill = 100, modifierButton, wheelButton;
+    public Layout custom;
+
+    /** Saved independently of controls and cycling preferences. */
+    public record Layout(int cx, int cy, int rx, int ry, int ix, int iy,
+                         float cw, float ch, float rw, float rh, float iw, float ih,
+                         Anchor column, Anchor row, Anchor inventory, boolean vertical, boolean horizontal,
+                         int columnWidth, int columnHeight, int rowWidth, int rowHeight,
+                         int size, int columns, int padding, int spacing) {
+        public void restore(HotbarCyclerConfig c) {
+            c.columnPreviewOffsetX = cx; c.columnPreviewOffsetY = cy;
+            c.rowIndicatorOffsetX = rx; c.rowIndicatorOffsetY = ry;
+            c.inventoryOverlayOffsetX = ix; c.inventoryOverlayOffsetY = iy;
+            c.columnScale = cw; c.columnScaleY = ch;
+            c.rowScale = rw; c.rowScaleY = rh;
+            c.inventoryScale = iw; c.inventoryScaleY = ih;
+            c.columnAnchor = column; c.rowAnchor = row; c.inventoryAnchor = inventory;
+            c.verticalColumn = vertical; c.horizontalRow = horizontal;
+            c.columnPreviewSlotWidth = columnWidth; c.columnPreviewSlotHeight = columnHeight;
+            c.rowIndicatorSquareW = rowWidth; c.rowIndicatorSquareH = rowHeight;
+            c.inventoryOverlaySlotSize = size; c.inventoryOverlaySlotsPerRow = columns;
+            c.inventoryOverlayHotbarPadding = padding; c.gap = spacing;
+            c.normalize();
+        }
+    }
+
+    public Layout layout() {
+        return new Layout(columnPreviewOffsetX, columnPreviewOffsetY, rowIndicatorOffsetX, rowIndicatorOffsetY,
+                inventoryOverlayOffsetX, inventoryOverlayOffsetY, columnScale, columnScaleY, rowScale, rowScaleY,
+                inventoryScale, inventoryScaleY, columnAnchor, rowAnchor, inventoryAnchor, verticalColumn, horizontalRow,
+                columnPreviewSlotWidth, columnPreviewSlotHeight, rowIndicatorSquareW, rowIndicatorSquareH,
+                inventoryOverlaySlotSize, inventoryOverlaySlotsPerRow, inventoryOverlayHotbarPadding, gap);
+    }
+
     public boolean controller, modifier, wheel;
     public int duration = 3, locked, accent, promptStyle, gap = 2, grid = 4;
     public int columnBorder = 100, rowBorder = 100, inventoryBorder = 100;
