@@ -4,7 +4,7 @@ Switch tools, swap a whole row of supplies, or check your inventory without open
 
 ## Install
 
-1. Use Java 25 and the Hotbar Cycler JAR for Minecraft 26.3. The 26.x branches are [26.1](https://github.com/ceaweed/hotbarcycler/tree/26.1), [26.2](https://github.com/ceaweed/hotbarcycler/tree/26.2), [26.3](https://github.com/ceaweed/hotbarcycler/tree/26.3), [26.4](https://github.com/ceaweed/hotbarcycler/tree/26.4).
+1. Use Java 25 and the Hotbar Cycler JAR for Minecraft 26.3. The 26.x branches are [26.1](https://github.com/ceaweed/hotbarcycler/tree/26.1), [26.2](https://github.com/ceaweed/hotbarcycler/tree/26.2), [26.3](https://github.com/ceaweed/hotbarcycler/tree/26.3), [26.4](https://github.com/ceaweed/hotbarcycler/tree/26.4), [26.4.1](https://github.com/ceaweed/hotbarcycler/tree/26.4.1).
 2. Install Fabric Loader and the matching Fabric API. Put **one** Hotbar Cycler mod JAR in your instance’s `mods` folder. Remove the previous Hotbar Cycler JAR when upgrading.
 3. Start the Fabric profile. Mod Menu is optional and gives you another way to open the settings screen.
 
@@ -39,7 +39,7 @@ For a controller, use your controller mod’s binding screen or map buttons to t
 
 Press **Open Settings** in a world or choose Hotbar Cycler’s settings in Mod Menu. The editor shows all three elements, including ones hidden during gameplay. It uses your inventory in a world and example items from the main menu.
 
-Click a preview to select it. If two previews overlap, use the upper-left button to cycle through **Column**, **Row**, and **Inventory**. The selected element has a gold outline. Hover over a handle to highlight the edge you’ll change.
+Hold the left mouse button on a preview and drag. Release to drop it. If two previews overlap, use the upper-left button to cycle through **Column**, **Row**, and **Inventory**. The selected element has a gold outline. Hover over a handle to highlight the edge you’ll change.
 
 | Action | Result |
 | --- | --- |
@@ -65,4 +65,4 @@ Choose **Back to layout** to preview changes. **Save** applies all edits. **Canc
 
 ## Build from source
 
-Check out the branch for your Minecraft version. From the `hotbarcycler` project directory, run `gradlew.bat build` on Windows or `sh gradlew build` on macOS or Linux. Use JDK 25. The build runs layout and inventory rotation tests. Find the mod JAR in `build/libs`. Skip the `-sources.jar` file.
+Check out the branch for your Minecraft version. From the `hotbarcycler` project directory, run `gradlew.bat build` on Windows or `sh gradlew build` on macOS or Linux. Use JDK 25. The build runs mouse input, layout and inventory rotation tests. Find the mod JAR in `build/libs`. Skip the `-sources.jar` file.
