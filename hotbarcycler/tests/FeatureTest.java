@@ -1,0 +1,69 @@
+package com.example.hotbarcycler;
+
+import static com.example.hotbarcycler.HotbarCyclerConfig.*;
+import static com.example.hotbarcycler.HudPart.*;
+
+public class FeatureTest {
+    public static void main(String[] args) {
+        HotbarCyclerConfig c = new com.google.gson.Gson().fromJson("{\"columnScale\":1.3,\"columnPreviewOffsetX\":8}", HotbarCyclerConfig.class);
+        assert c.columnMode == Mode.TOGGLE && c.columnAnchor == Anchor.DEFAULT;
+        assert c.gap == 2 && !c.controller && c.locked == 0;
+        for (int mask = 0; mask < 512; mask++) {
+            for (int col = 0; col < 9; col++) {
+                int index = col + 9;
+                boolean locked = (mask & (1 << col)) != 0;
+                assert Cycling.steps(mask, -1, true, true, n -> n == index) == (locked ? 0 : 1);
+                assert Cycling.steps(mask, -1, false, true, n -> n == index) == (locked ? 0 : 3);
+                assert Cycling.steps(mask, col, true, true, n -> n == index + 9) == 2;
+                assert Cycling.steps(mask, -1, true, false, n -> false) == (mask == 511 ? 0 : 1);
+                assert Cycling.steps(mask, col, false, true, n -> false) == 0;
+            }
+        }
+        for (int start = 0; start < 4; start++) for (int end = 0; end < 4; end++)
+            assert Math.floorMod(start + Cycling.distance(start, end), 4) == end;
+        assert Cycling.direction(0, 0) == -1 && Cycling.direction(0, 30000) == 0;
+        assert Cycling.direction(-32768, 4000) == 3 && Cycling.direction(0,-26000) == 2;
+        var view = new Cycling.Visibility();
+        view.reset(false);
+        assert !view.visible(Mode.TOGGLE, 1) && view.visible(Mode.ALWAYS, 1);
+        view.input(Mode.TOGGLE, false, true, 1, 3);
+        assert view.visible(Mode.TOGGLE, 2) && !view.visible(Mode.OFF, 2);
+        view.input(Mode.HOLD, true, true, 1, 3);
+        assert view.visible(Mode.HOLD, 1);
+        view.input(Mode.HOLD, false, false, 2, 3);
+        assert !view.visible(Mode.HOLD, 2);
+        view.pulse(100, 2);
+        assert view.visible(Mode.TIMED,2099) && !view.visible(Mode.TIMED,2100);
+        assert view.opacity(2000) > 0 && view.opacity(2000) < 1;
+        for (HudPart p : values()) {
+            for (Anchor a : Anchor.values()) {
+                p.anchor(c, a);
+                p.place(c, 800, 480, 120, 100, 1, 1);
+                Box b = p.box(c, 800, 480);
+                assert b.x() == 120 && b.y() == 100;
+                Box resized = p.box(c, 1000, 580);
+                if (a == Anchor.TOP_LEFT) assert resized.x() == 120 && resized.y() == 100;
+                if (a == Anchor.BOTTOM_RIGHT) assert resized.x() == 320 && resized.y() == 200;
+                if (a == Anchor.HOTBAR) assert resized.x() == 220 && resized.y() == 200;
+                c.snap = true;
+                p.drag(c, 800, 480, b, Handle.MOVE, 7, 11);
+                Box shifted = p.box(c, 800, 480);
+                assert shifted.x() == 128 && shifted.y() == 112;
+            }
+        }
+        c.verticalColumn = true;
+        c.horizontalRow = true;
+        assert COLUMN.baseWidth(c) == 20 && COLUMN.baseHeight(c) == 64;
+        assert ROW.baseWidth(c) == 26 && ROW.baseHeight(c) == 5;
+        c.equipment = c.totals = true;
+        for (int gap = 0; gap <= 12; gap++) {
+            c.gap = gap;
+            for (int col = 1; col <= 9; col++) {
+                c.inventoryOverlaySlotsPerRow = col;
+                Box panel = INVENTORY.box(c, 320, 240);
+                assert panel.x() + panel.w() <= 320 && panel.y() + panel.h() <= 240;
+            }
+        }
+        System.out.println("Feature checks passed");
+    }
+}
