@@ -25,6 +25,7 @@ public abstract class InGameHudMixin {
         int sw = client.getWindow().getScaledWidth();
         int sh = client.getWindow().getScaledHeight();
         HotbarCyclerConfig cfg = HotbarCyclerConfig.get();
+        if (HotbarCyclerClient.wheelOpen()) { HudRenderer.wheel(ctx, client, sw, sh); return; }
         if (HotbarCyclerClient.isColumnPreviewVisible())
             HudRenderer.draw(ctx, client, cfg, HudPart.COLUMN, HudPart.COLUMN.box(cfg, sw, sh), false);
         if (HotbarCyclerClient.isRowIndicatorVisible())

@@ -13,26 +13,7 @@ import net.minecraft.util.Identifier;
 
 public class HotbarCyclerClient implements ClientModInitializer {
 
-    private static final KeyBinding.Category CATEGORY = KeyBinding.Category.create(Identifier.of("key.categories.hotbarcycler"));
-
-    /**
-     * PlayerScreenHandler screen-slot offsets for each inventory section.
-     *
-     * The player screen handler lays out slots as:
-     *   0       = crafting result
-     *   1-4     = crafting grid
-     *   5-8     = armor
-     *   9-35    = main inventory rows 1-3  (PlayerInventory.main[9..35])
-     *   36-44   = hotbar                  (PlayerInventory.main[0..8])
-     *   45      = offhand
-     *
-     * SlotActionType.SWAP with button 0-8 swaps slotId ↔ hotbar[button].
-     * Three such swaps chain-cycle the four rows with zero stacking risk.
-     */
-    private static final int HOTBAR = 36;  // unused directly but kept for clarity
-    private static final int ROW1   = 9;
-    private static final int ROW2   = 18;
-    private static final int ROW3   = 27;
+    private static final KeyBinding.Category CATEGORY = KeyBinding.Category.create(Identifier.of("hotbarcycler", "hotbarcycler"));
 
     private static KeyBinding nextHotbarKey;
     private static KeyBinding prevHotbarKey;
@@ -42,133 +23,134 @@ public class HotbarCyclerClient implements ClientModInitializer {
     private static KeyBinding toggleColumnPreviewKey;
     private static KeyBinding toggleRowIndicatorKey;
     private static KeyBinding toggleInventoryOverlayKey;
+    private static final Cycling.Visibility[] state = {
+        new Cycling.Visibility(), new Cycling.Visibility(), new Cycling.Visibility()
+    };
+    private static final KeyBinding[] rows = new KeyBinding[4];
+    private static int currentPage;
+    private static boolean wheelOpen;
+    private static int wheelTarget = -1;
+    public static int getCurrentPage() { return currentPage; }
+    public static boolean wheelOpen() { return wheelOpen; }
+    public static int wheelTarget() { return wheelTarget; }
+    static long now() { return System.nanoTime() / 1_000_000L; }
+    private static boolean visible(HudPart p) {
+        return state[p.ordinal()].visible(HotbarCyclerConfig.get().mode(p), now());
+    }
+    public static boolean isColumnPreviewVisible() { return visible(HudPart.COLUMN); }
+    public static boolean isRowIndicatorVisible() { return visible(HudPart.ROW); }
+    public static boolean isInventoryOverlayVisible() { return visible(HudPart.INVENTORY); }
+    static float motion(HudPart p) { return state[p.ordinal()].transition(now()); }
+    static float opacity(HudPart p) { return state[p.ordinal()].opacity(now()); }
 
-    private static int     currentPage             = 0;
-    private static boolean columnPreviewVisible    = true;
-    private static boolean rowIndicatorVisible     = true;
-    private static boolean inventoryOverlayVisible = false;
+    static void updateVisibility(HotbarCyclerConfig before, HotbarCyclerConfig after) {
+        for (HudPart part : HudPart.values()) {
+            if (before == null || before.mode(part) != after.mode(part) || before.initial(part) != after.initial(part))
+                state[part.ordinal()].reset(after.initial(part));
+        }
+    }
 
-    public static int     getCurrentPage()            { return currentPage; }
-    public static boolean isColumnPreviewVisible()    { return columnPreviewVisible; }
-    public static boolean isRowIndicatorVisible()     { return rowIndicatorVisible; }
-    public static boolean isInventoryOverlayVisible() { return inventoryOverlayVisible; }
-
-    @Override
-    public void onInitializeClient() {
-        HotbarCyclerConfig.get();
-
-        nextHotbarKey             = reg("key.hotbarcycler.next");
-        prevHotbarKey             = reg("key.hotbarcycler.prev");
-        nextColumnKey             = reg("key.hotbarcycler.column_next");
-        prevColumnKey             = reg("key.hotbarcycler.column_prev");
-        openSettingsKey           = reg("key.hotbarcycler.open_settings");
-        toggleColumnPreviewKey    = reg("key.hotbarcycler.toggle_column_preview");
-        toggleRowIndicatorKey     = reg("key.hotbarcycler.toggle_row_indicator");
+    @Override public void onInitializeClient() {
+        updateVisibility(null, HotbarCyclerConfig.get());
+        nextHotbarKey = reg("key.hotbarcycler.next");
+        prevHotbarKey = reg("key.hotbarcycler.prev");
+        nextColumnKey = reg("key.hotbarcycler.column_next");
+        prevColumnKey = reg("key.hotbarcycler.column_prev");
+        openSettingsKey = reg("key.hotbarcycler.open_settings");
+        toggleColumnPreviewKey = reg("key.hotbarcycler.toggle_column_preview");
+        toggleRowIndicatorKey = reg("key.hotbarcycler.toggle_row_indicator");
         toggleInventoryOverlayKey = reg("key.hotbarcycler.toggle_inventory_overlay");
-
+        for (int i = 0; i < rows.length; i++) rows[i] = reg("key.hotbarcycler.row_" + (i + 1));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-            currentPage             = 0;
-            inventoryOverlayVisible = false;
-            columnPreviewVisible    = HotbarCyclerConfig.get().showColumnPreview;
-            rowIndicatorVisible     = HotbarCyclerConfig.get().showRowIndicator;
+            currentPage = 0;
+            wheelOpen = false;
+            updateVisibility(null, HotbarCyclerConfig.get());
         });
 
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null) return;
-
-            while (openSettingsKey.wasPressed())
-                client.setScreen(new HotbarCyclerConfigScreen(client.currentScreen));
-            while (toggleColumnPreviewKey.wasPressed())
-                columnPreviewVisible = !columnPreviewVisible;
-            while (toggleRowIndicatorKey.wasPressed())
-                rowIndicatorVisible = !rowIndicatorVisible;
-            while (toggleInventoryOverlayKey.wasPressed())
-                inventoryOverlayVisible = !inventoryOverlayVisible;
-
-            while (nextHotbarKey.wasPressed()) {
-                rotateRows(client, true);
-                currentPage = (currentPage + 1) % 4;
-            }
-            while (prevHotbarKey.wasPressed()) {
-                rotateRows(client, false);
-                currentPage = (currentPage - 1 + 4) % 4;
-            }
-
-            int sel = client.player.getInventory().getSelectedSlot();
-            while (nextColumnKey.wasPressed())
-                rotateColumn(client, sel, true);
-            while (prevColumnKey.wasPressed())
-                rotateColumn(client, sel, false);
-        });
+        ClientTickEvents.END_CLIENT_TICK.register(HotbarCyclerClient::tick);
     }
 
-    /**
-     * Rotates all 9 inventory columns by one row.
-     *
-     * Uses SlotActionType.SWAP: clickSlot(syncId, slotId, button=col, SWAP, player)
-     * swaps the item at screen slot [slotId] with hotbar slot [col].
-     *
-     * next=true  (↑): hotbar ← row1 ← row2 ← row3 ← old hotbar
-     *   swap(row3[c], c) → hotbar[c]=row3, row3[c]=hotbar
-     *   swap(row2[c], c) → hotbar[c]=row2, row2[c]=old row3 ✓
-     *   swap(row1[c], c) → hotbar[c]=row1 ✓, row1[c]=old row2 ✓
-     *   result: hotbar=row1, row1=row2, row2=row3, row3=old hotbar ✓
-     *
-     * next=false (↓): hotbar ← row3 ← row2 ← row1 ← old hotbar
-     *   swap(row1[c], c) → hotbar[c]=row1, row1[c]=hotbar
-     *   swap(row2[c], c) → hotbar[c]=row2, row2[c]=old row1 ✓
-     *   swap(row3[c], c) → hotbar[c]=row3 ✓, row3[c]=old row2 ✓
-     *   result: hotbar=row3, row3=row2, row2=row1, row1=old hotbar ✓
-     */
-    private static void rotateRows(MinecraftClient client, boolean next) {
-        int syncId = client.player.playerScreenHandler.syncId;
-        for (int c = 0; c < 9; c++) {
-            if (next) {
-                swap(client, syncId, ROW3 + c, c);
-                swap(client, syncId, ROW2 + c, c);
-                swap(client, syncId, ROW1 + c, c);
-            } else {
-                swap(client, syncId, ROW1 + c, c);
-                swap(client, syncId, ROW2 + c, c);
-                swap(client, syncId, ROW3 + c, c);
+    private static void visibility(HudPart part, KeyBinding key, HotbarCyclerConfig c) {
+        boolean press = key.wasPressed();
+        while (key.wasPressed()) { /* combine repeated events within one tick */ }
+        state[part.ordinal()].input(c.mode(part), key.isPressed(), press, now(), c.duration);
+    }
+
+    private static void tick(MinecraftClient client) {
+        HotbarCyclerConfig c = HotbarCyclerConfig.get();
+        if (client.currentScreen instanceof HotbarCyclerConfigScreen editor) {
+            wheelOpen = false;
+            editor.controllerTick(client.isWindowFocused());
+            return;
+        }
+        boolean playing = client.player != null && client.interactionManager != null && client.currentScreen == null && client.isWindowFocused()
+                && client.player.currentScreenHandler == client.player.playerScreenHandler && !client.player.isSpectator();
+        Pad.poll(playing && c.controller);
+        if (!playing) {
+            wheelOpen = false;
+            return;
+        }
+        if (openSettingsKey.wasPressed() || (Pad.down(Pad.BACK) && Pad.pressed(Pad.START))) {
+            client.setScreen(new HotbarCyclerConfigScreen(null));
+            return;
+        }
+        visibility(HudPart.COLUMN, toggleColumnPreviewKey, c);
+        visibility(HudPart.ROW, toggleRowIndicatorKey, c);
+        visibility(HudPart.INVENTORY, toggleInventoryOverlayKey, c);
+        if (c.wheel && Pad.down(Pad.RS)) {
+            wheelOpen = true;
+            wheelTarget = Pad.direction;
+            return;
+        }
+        if (wheelOpen) {
+            if (Pad.connected() && c.wheel && wheelTarget >= 0) direct(client, c, wheelTarget);
+            wheelOpen = false;
+            wheelTarget = -1;
+            return;
+        }
+        boolean modified = c.modifier && Pad.down(Pad.LS);
+        if (nextHotbarKey.wasPressed() || (modified && Pad.pressed(Pad.RIGHT))) cycle(client, c, -1, true);
+        if (prevHotbarKey.wasPressed() || (modified && Pad.pressed(Pad.LEFT))) cycle(client, c, -1, false);
+        int col = client.player.getInventory().getSelectedSlot();
+        if (nextColumnKey.wasPressed() || (modified && Pad.pressed(Pad.UP))) cycle(client, c, col, true);
+        if (prevColumnKey.wasPressed() || (modified && Pad.pressed(Pad.DOWN))) cycle(client, c, col, false);
+        for (int i = 0; i < rows.length; i++) if (rows[i].wasPressed()) direct(client, c, i);
+    }
+
+    private static void direct(MinecraftClient client, HotbarCyclerConfig c, int target) {
+        if ((c.locked & 511) == 511) return;
+        rotate(client, c, -1, Cycling.distance(currentPage, target));
+    }
+
+    private static void cycle(MinecraftClient client, HotbarCyclerConfig c, int column, boolean next) {
+        int n = Cycling.steps(c.locked, column, next, column < 0 ? c.skipEmptyRows : c.skipEmptySlots,
+                index -> !client.player.getInventory().getStack(index).isEmpty());
+        // Two turns in either direction are equivalent. Three equal one inverse turn.
+        rotate(client, c, column, (next ? 1 : -1) * (n == 3 ? -1 : n));
+    }
+
+    private static void rotate(MinecraftClient client, HotbarCyclerConfig c, int column, int amount) {
+        if (amount == 0) return;
+        for (int i = 0; i < Math.abs(amount); i++) {
+            boolean next = amount > 0;
+            if (column >= 0) rotateColumn(client, column, next);
+            else {
+                for (int iCol = 0; iCol < 9; iCol++) if (!c.locked(iCol)) rotateColumn(client, iCol, next);
+                currentPage = (currentPage + (next ? 1 : 3)) % 4;
             }
         }
+        long time = now();
+        for (Cycling.Visibility preview : state) preview.pulse(time, c.duration);
+        if (c.clickSound) client.getSoundManager().play(net.minecraft.client.sound.PositionedSoundInstance.master(net.minecraft.sound.SoundEvents.UI_BUTTON_CLICK.value(), 1.3f, .3f));
     }
 
-    /**
-     * Rotates a single inventory column (same SWAP chain, one column only).
-     */
-    private static void rotateColumn(MinecraftClient client, int col, boolean next) {
-        int syncId = client.player.playerScreenHandler.syncId;
-        if (next) {
-            swap(client, syncId, ROW3 + col, col);
-            swap(client, syncId, ROW2 + col, col);
-            swap(client, syncId, ROW1 + col, col);
-        } else {
-            swap(client, syncId, ROW1 + col, col);
-            swap(client, syncId, ROW2 + col, col);
-            swap(client, syncId, ROW3 + col, col);
-        }
-    }
-
-    /**
-     * Fires a SWAP click: swaps screen slot [slotId] with hotbar slot [hotbarIndex].
-     * clickSlot() updates the client inventory immediately and sends a
-     * ClickSlotC2SPacket so the server stays in sync — no custom networking needed.
-     */
-    private static void swap(MinecraftClient client, int syncId, int slotId, int hotbarIndex) {
-        client.interactionManager.clickSlot(
-                syncId, slotId, hotbarIndex, SlotActionType.SWAP, client.player);
+    private static void rotateColumn(MinecraftClient client, int column, boolean next) {
+        Rotation.apply(column, next, (slot, button) -> client.interactionManager.clickSlot(
+                client.player.playerScreenHandler.syncId, slot, button, SlotActionType.SWAP, client.player));
     }
 
     private static KeyBinding reg(String id) {
         return KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 id, InputUtil.Type.KEYSYM, InputUtil.UNKNOWN_KEY.getCode(), CATEGORY));
-    }
-
-    // Keep temporary keybind toggles when only the layout changed.
-    static void updateVisibility(HotbarCyclerConfig before, HotbarCyclerConfig after) {
-        if (before.showColumnPreview != after.showColumnPreview) columnPreviewVisible = after.showColumnPreview;
-        if (before.showRowIndicator != after.showRowIndicator) rowIndicatorVisible = after.showRowIndicator;
     }
 }
