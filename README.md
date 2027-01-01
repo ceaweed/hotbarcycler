@@ -2,9 +2,13 @@
 
 Keep a pickaxe, torches, food and a shovel in one column. Cycle through them without opening your inventory, or change all nine hotbar slots together. The on-screen previews show what you can reach next.
 
+## What's in 1.5.0
+
+This build combines the cycling, preview and controller updates. Your existing key bindings and layout carry over. Built-in gamepad controls are optional. Try the new settings in a spare world before using them in multiplayer.
+
 ## Install the right build
 
-1. Install Fabric Loader and Fabric API for your Minecraft version. Back up `config/hotbarcycler.json` before trying the beta.
+1. Install Fabric Loader and Fabric API for your Minecraft version. Back up `config/hotbarcycler.json` before upgrading.
 2. Put **one** matching Hotbar Cycler JAR in your instance's `mods` folder. Replace the old JAR. For Minecraft 26.4.1 use the separate 26.4.1 build.
 3. Open **Options > Controls > Key Binds > Hotbar Cycler**. The keys start unassigned. Bind **Open Settings**, **Column: Rotate Up**, **Column: Rotate Down** and **Toggle Inventory Overlay** first. Mod Menu is optional.
 
@@ -56,11 +60,17 @@ Select a HUD element first. Choose how it appears during play.
 
 Turn on **Keep empty preview** if you want to see empty column boxes. Choose vertical or horizontal layouts for Column and Row. The next page adjusts dimensions, border opacity and slot backgrounds.
 
-For Inventory, set **Visible columns** to 9 to show every slot. Smaller values hide right-hand columns. Additional pages include armor and offhand, the selected column, the next unlocked row, the accent color, classic gray slots and slot spacing. Item details show durability for damageable items and the total number of items of the same type in the 36 main slots. Different names and enchantments count together.
+For Inventory, set **Visible columns** to 9 to show every slot. Smaller values hide right-hand columns. Additional pages include armor and offhand, the selected column, the next unlocked row, the accent color, plain, gray or textured slots and slot spacing. Item details show durability for damageable items and the total number of items of the same type in the 36 main slots. Different names and enchantments count together.
+
+On wide screens, Preview shows the selected element beside the settings. On smaller screens choose **Back to layout** to check your changes. **Textured** uses the inventory slot from the active resource pack. Gray and textured slots add their own fill.
+
+The last Preview page adjusts item coverage for Column and Inventory, or active fill for Row. Partial coverage uses a striped transparency pattern and keeps stack counts clear. At zero the icon and count both disappear. Keep 100% for the fastest rendering. **Hide after swap** closes a toggled inventory overlay when you cycle.
 
 ### Layout
 
-Set the anchor to a screen corner, the center or the hotbar. Changing the anchor keeps the current position and changes how the preview follows window resizing. Turn on guides to line up with the center and hotbar, or grid snapping for even spacing. Use the movement buttons for finer adjustments. The Classic, Compact and Wide margins presets reposition all three elements. Try one and use Undo to return.
+Set the anchor to a screen corner, the center or the hotbar. Changing the anchor keeps the current position and changes how the preview follows window resizing. Turn on guides to line up with the center and hotbar, or grid snapping for even spacing. Use the movement buttons for finer adjustments. Choose **Layout > Next** for Classic, Minimal, Wide margins or Controller. Controller enlarges the panels and places the two small previews beside the hotbar. Presets reset size, spacing, orientation and placement for all three previews.
+
+To keep your own preset, choose **Layout > Next > Next > Store current layout**. Click **Back to layout > Save**. Use **Load stored layout** on that same page to recall it later. This preserves your current controls and cycling preferences. Undo works before saving.
 
 ### Cycling
 
@@ -70,23 +80,25 @@ Feedback options add a click, a small preview movement or a fade on timed panel 
 
 ### Gamepad
 
-Your existing controller mod can still map the regular keys. To use the built-in Windows controls, enable **Gamepad > XInput controls** with a compatible controller connected. This is optional and off by default. Use one mapping for each action to avoid duplicate input. The prompt setting changes labels only.
+Your existing controller mod can still map the regular keys. To use the built-in controls, enable **Gamepad > Gamepad controls** with a controller recognized by Minecraft's GLFW gamepad mappings. This is optional and off by default. Use one mapping for each action to avoid duplicate input. The prompt setting changes labels only.
 
 | Xbox-style input | Action |
 | --- | --- |
 | Hold Back and press Start | Open the editor during play. |
-| Hold the left stick button + D-pad | With Stick + D-pad enabled, left/right cycles rows and up/down cycles the selected column. |
+| Hold the left stick button + D-pad | With Modifier + D-pad enabled, left/right cycles rows and up/down cycles the selected column. |
 | Hold the right stick button and tilt | With Row wheel enabled, up/right/down/left picks pages 1/2/3/4. Release to apply or center the stick to cancel. |
 | LB / RB in the editor | Select the previous or next element. |
 | D-pad / triggers in the editor | Move / resize. |
-| X / Y in the editor | Open Options / undo. |
+| X / Y in the editor | Open Options / undo. Hold Back with Y to redo. |
 | Start / B in the editor | Save / cancel. |
 | LB / RB / Y in Options | Switch tabs / advance to the next page. |
 | D-pad up / down in Options | Select a setting. |
 | D-pad left / right or A | Change the selected value. |
 | B in Options | Return to the layout. |
 
-If your controller mod already handles menu input, leave XInput off and use its cursor or key bindings. The built-in controls do not replace a general gameplay controller mod.
+On the second Gamepad page, change the modifier or wheel button. Enable **Preview shortcuts** and hold the modifier with the bottom face button for Inventory, left for Column or top for Row. These use the same visibility modes as keyboard shortcuts. For example, choose Hold for Inventory and hold the modifier with the bottom button to peek into your pack.
+
+If your controller mod already handles menu input, leave Gamepad controls off and use its cursor or key bindings. The built-in controls do not replace a general gameplay controller mod.
 
 ## Build and check
 
