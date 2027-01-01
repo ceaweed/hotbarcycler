@@ -1,0 +1,176 @@
+package com.example.hotbarcycler;
+
+/** Positions are in scaled GUI pixels. Keep the original three anchor conventions. */
+public enum HudPart {
+    COLUMN("Column"), ROW("Row"), INVENTORY("Inventory");
+
+    public final String label;
+    HudPart(String label) { this.label = label; }
+
+    public enum Handle {
+        MOVE(0, 0), LEFT(-1, 0), RIGHT(1, 0), TOP(0, -1), BOTTOM(0, 1),
+        NW(-1, -1), NE(1, -1), SW(-1, 1), SE(1, 1);
+        public final int dx, dy;
+        Handle(int dx, int dy) { this.dx = dx; this.dy = dy; }
+    }
+
+    public record Box(int x, int y, int w, int h, float sx, float sy) {
+        public boolean contains(double mx, double my) {
+            return mx >= x - 4 && mx < x + w + 4 && my >= y - 4 && my < y + h + 4;
+        }
+
+        // Preserve a movable centre even for a five-pixel row indicator.
+        private static int edge(double offset, int size) {
+            int margin = Math.min(4, size / 3);
+            if (offset < margin) return -1;
+            if (offset >= size - margin) return 1;
+            return 0;
+        }
+
+        public Handle handle(double mx, double my) {
+            int dx = edge(mx - x, w), dy = edge(my - y, h);
+            for (Handle handle : Handle.values())
+                if (handle.dx == dx && handle.dy == dy) return handle;
+            return Handle.MOVE;
+        }
+    }
+
+
+    public int slotWidth(HotbarCyclerConfig c) {
+        return switch (this) {
+            case COLUMN -> Math.max(16, c.columnPreviewSlotWidth);
+            case ROW -> Math.max(1, c.rowIndicatorSquareW);
+            case INVENTORY -> Math.max(16, c.inventoryOverlaySlotSize);
+        };
+    }
+
+    public int slotHeight(HotbarCyclerConfig c) {
+        return switch (this) {
+            case COLUMN -> Math.max(16, c.columnPreviewSlotHeight);
+            case ROW -> Math.max(1, c.rowIndicatorSquareH);
+            case INVENTORY -> slotWidth(c);
+        };
+    }
+
+    public static int columns(HotbarCyclerConfig c) {
+        return Math.max(1, Math.min(9, c.inventoryOverlaySlotsPerRow));
+    }
+
+    public int baseWidth(HotbarCyclerConfig c) {
+        int w = slotWidth(c);
+        return switch (this) {
+            case COLUMN -> 3 * w + 4;
+            case ROW -> w;
+            case INVENTORY -> 10 + columns(c) * (w + 2);
+        };
+    }
+
+    public int baseHeight(HotbarCyclerConfig c) {
+        int h = slotHeight(c);
+        return switch (this) {
+            case COLUMN -> h;
+            case ROW -> 4 * h + 6;
+            case INVENTORY -> 22 + 4 * h + Math.max(0, c.inventoryOverlayHotbarPadding);
+        };
+    }
+
+    private int anchorX(int sw, int w) {
+        return sw / 2 - (this == ROW ? 95 + w : w / 2);
+    }
+
+    private int anchorY(int sh, int h) {
+        return switch (this) {
+            case COLUMN -> sh - h;
+            case ROW -> sh - 22 + (22 - h) / 2;
+            case INVENTORY -> sh / 2 - h / 2;
+        };
+    }
+
+    private static int limit(int value, int max) {
+        return Math.max(0, Math.min(max, value));
+    }
+
+    public Box box(HotbarCyclerConfig c, int sw, int sh) {
+        float scale = switch (this) {
+            case COLUMN -> c.columnScale;
+            case ROW -> c.rowScale;
+            case INVENTORY -> c.inventoryScale;
+        };
+        int dx = switch (this) {
+            case COLUMN -> c.columnPreviewOffsetX;
+            case ROW -> c.rowIndicatorOffsetX;
+            case INVENTORY -> c.inventoryOverlayOffsetX;
+        };
+        int dy = switch (this) {
+            case COLUMN -> c.columnPreviewOffsetY;
+            case ROW -> c.rowIndicatorOffsetY;
+            case INVENTORY -> c.inventoryOverlayOffsetY;
+        };
+        float vertical = switch (this) {
+            case COLUMN -> c.columnScaleY;
+            case ROW -> c.rowScaleY;
+            case INVENTORY -> c.inventoryScaleY;
+        };
+        // Older layouts only stored the uniform scale.
+        float sx = clampScale(scale), sy = vertical > 0 ? clampScale(vertical) : sx;
+        int bw = baseWidth(c), bh = baseHeight(c);
+        float fit = Math.min(1f, Math.min(sw / (bw * sx), sh / (bh * sy)));
+        sx *= fit;
+        sy *= fit;
+        int w = Math.max(1, Math.round(bw * sx)), h = Math.max(1, Math.round(bh * sy));
+        return new Box(limit(anchorX(sw, w) + dx, sw - w), limit(anchorY(sh, h) + dy, sh - h), w, h, sx, sy);
+    }
+
+    private static float clampScale(float value) {
+        return Math.max(.5f, Math.min(4f, value));
+    }
+
+    public void place(HotbarCyclerConfig c, int sw, int sh, int x, int y, float sx, float sy) {
+        switch (this) {
+            case COLUMN -> { c.columnScale = sx; c.columnScaleY = sy; }
+            case ROW -> { c.rowScale = sx; c.rowScaleY = sy; }
+            case INVENTORY -> { c.inventoryScale = sx; c.inventoryScaleY = sy; }
+        }
+        Box b = box(c, sw, sh);
+        int dx = limit(x, sw - b.w) - anchorX(sw, b.w);
+        int dy = limit(y, sh - b.h) - anchorY(sh, b.h);
+        switch (this) {
+            case COLUMN -> { c.columnPreviewOffsetX = dx; c.columnPreviewOffsetY = dy; }
+            case ROW -> { c.rowIndicatorOffsetX = dx; c.rowIndicatorOffsetY = dy; }
+            case INVENTORY -> { c.inventoryOverlayOffsetX = dx; c.inventoryOverlayOffsetY = dy; }
+        }
+    }
+
+    public void zoom(HotbarCyclerConfig c, int sw, int sh, Box b, double factor) {
+        double amount = Math.max(.5 / Math.min(b.sx, b.sy), Math.min(factor, 4 / Math.max(b.sx, b.sy)));
+        amount = Math.min(amount, Math.min(sw / (baseWidth(c) * (double)b.sx), sh / (baseHeight(c) * (double)b.sy)));
+        place(c, sw, sh, b.x, b.y, (float)(b.sx * amount), (float)(b.sy * amount));
+    }
+
+    public void drag(HotbarCyclerConfig c, int sw, int sh, Box b, Handle handle, double dx, double dy) {
+        if (handle == Handle.MOVE) {
+            place(c, sw, sh, b.x + (int)Math.round(dx), b.y + (int)Math.round(dy), b.sx, b.sy);
+            return;
+        }
+        int hx = handle.dx, hy = handle.dy;
+        int maxW = hx < 0 ? b.x + b.w : sw - b.x;
+        int maxH = hy < 0 ? b.y + b.h : sh - b.y;
+        int bw = baseWidth(c), bh = baseHeight(c);
+        float sx = b.sx, sy = b.sy;
+        if (hx != 0 && hy != 0) {
+            // Project the mouse movement onto the original diagonal.
+            double factor = 1 + (hx * dx * b.w + hy * dy * b.h) / ((double)b.w * b.w + (double)b.h * b.h);
+            factor = Math.max(.5 / Math.min(sx, sy), Math.min(factor, 4 / Math.max(sx, sy)));
+            factor = Math.min(factor, Math.min(maxW / (bw * (double)sx), maxH / (bh * (double)sy)));
+            sx *= factor;
+            sy *= factor;
+        } else if (hx != 0) {
+            sx = Math.min((float)maxW / bw, clampScale(sx + (float)(hx * dx / bw)));
+        } else {
+            sy = Math.min((float)maxH / bh, clampScale(sy + (float)(hy * dy / bh)));
+        }
+        int x = hx < 0 ? b.x + b.w - Math.round(bw * sx) : b.x;
+        int y = hy < 0 ? b.y + b.h - Math.round(bh * sy) : b.y;
+        place(c, sw, sh, x, y, sx, sy);
+    }
+}
