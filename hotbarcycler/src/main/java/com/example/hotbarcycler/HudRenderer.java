@@ -11,6 +11,21 @@ import static com.example.hotbarcycler.HudPart.*;
 public final class HudRenderer {
     private HudRenderer() {}
 
+    private static final net.minecraft.resources.Identifier SLOT =
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft", "textures/gui/container/inventory.png");
+
+    private static void texture(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        var m = g.pose();
+        m.pushMatrix();
+        try {
+            m.translate(x, y);
+            m.scale(w / 18f, h / 18f);
+            g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, SLOT, 0, 0, 7f, 83f, 18, 18, 256, 256);
+        } finally {
+            m.popMatrix();
+        }
+    }
+
     public static void outline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         g.fill(x, y, x + w, y + 1, color);
         g.fill(x, y + h - 1, x + w, y + h, color);
@@ -76,7 +91,8 @@ public final class HudRenderer {
                     ? HotbarCyclerClient.opacity(part) : 1;
             float border = fade * (part == COLUMN ? c.columnBorder : part == ROW ? c.rowBorder : c.inventoryBorder) / 100f;
             int accent = c.color();
-            matrices.translate(box.x(), Math.max(0, box.y() - Math.round(3 * pulse)));
+            int top = Math.max(0, box.y() - Math.round(3 * pulse));
+            matrices.translate(box.x(), top);
             matrices.scale(box.sx(), box.sy());
             int w = part.slotWidth(c), h = part.slotHeight(c);
             if (part == ROW) {
@@ -85,7 +101,7 @@ public final class HudRenderer {
                     int y = c.horizontalRow ? 0 : i * (h + 2);
                     boolean active = (c.horizontalRow ? i : 3 - i) == HotbarCyclerClient.getCurrentPage();
                     int ink = active ? 0xDD000000 | (c.accent == 0 ? 0xFFFFFF : accent) : 0x77FFFFFF;
-                    if (active) g.fill(x, y, x + w, y + h, alpha(ink, fade));
+                    if (active) g.fill(x, y, x + w, y + h, alpha(ink, fade * c.rowFill / 100f));
                     outline(g, x, y, w, h, alpha(ink, border));
                 }
                 return;
@@ -97,7 +113,7 @@ public final class HudRenderer {
                 for (int i = 0; i < 3; i++) {
                     int x = c.verticalColumn ? 0 : i * (w + 2);
                     int y = c.verticalColumn ? i * (h + 2) : 0;
-                    slot(g, mc, box, i == 0 ? a : i == 1 ? b : d, x, y, w, h,
+                    slot(g, mc, box, top, c.columnItems, false, i == 0 ? a : i == 1 ? b : d, x, y, w, h,
                             alpha(dark(c.columnPreviewAlpha), fade), alpha(i == 2 && !d.isEmpty() ? 0xAAFFFFFF : 0x55FFFFFF, border), false, accent, border);
                 }
                 return;
@@ -125,7 +141,7 @@ public final class HudRenderer {
                     int x = 6 + col * (w + c.gap);
                     boolean marked = (c.highlightColumn && col == selected) || (!bar && next == row + 1 && !c.locked(col));
                     int edge = marked ? 0xDD000000 | accent : bar ? 0x88FFFFFF : 0x55FFFFFF;
-                    slot(g, mc, box, stack(mc, index), x, y, w, h, bg, alpha(edge, border),
+                    slot(g, mc, box, top, c.inventoryItems, c.textureSlots, stack(mc, index), x, y, w, h, bg, alpha(edge, border),
                             bar && col == selected, accent, border);
                     if (bar && c.locked(col)) g.fill(x + 2, y + 2, x + 6, y + 5, alpha(0xFFFFDC73, fade));
                 }
@@ -140,7 +156,7 @@ public final class HudRenderer {
                         case 3 -> EquipmentSlot.FEET;
                         default -> EquipmentSlot.OFFHAND;
                     });
-                    slot(g, mc, box, item, width - w - 6, 6 + i * cell, w, cell - 1, bg, alpha(0x99FFFFFF, border), false, accent, border);
+                    slot(g, mc, box, top, c.inventoryItems, c.textureSlots, item, width - w - 6, 6 + i * cell, w, cell - 1, bg, alpha(0x99FFFFFF, border), false, accent, border);
                 }
             }
             if (c.totals) details(g, mc, c, selected, bottom + padding + h + 4);
@@ -149,12 +165,14 @@ public final class HudRenderer {
         }
     }
 
-    private static void slot(GuiGraphicsExtractor g, Minecraft mc, Box box, ItemStack item, int x, int y,
+    private static void slot(GuiGraphicsExtractor g, Minecraft mc, Box box, int top, int coverage, boolean textured,
+                             ItemStack item, int x, int y,
                              int w, int h, int bg, int edge, boolean selected, int accent, float border) {
         if (bg >>> 24 != 0) g.fill(x, y, x + w, y + h, bg);
+        if (textured) texture(g, x, y, w, h);
         if (selected) g.fill(x, y, x + w, y + h, alpha(0x33000000 | accent, border));
         outline(g, x, y, w, h, selected ? alpha(0xBB000000 | accent, border) : edge);
-        if (!item.isEmpty()) {
+        if (!item.isEmpty() && coverage > 0) {
             // Compensate for rectangular slots so icons and counts stay square.
             float size = Math.min(box.sx(), box.sy()) * Math.min(1, Math.min(w, h) / 16f);
             var m = g.pose();
@@ -162,7 +180,22 @@ public final class HudRenderer {
             try {
                 m.translate(x + w / 2f, y + h / 2f);
                 m.scale(size / box.sx(), size / box.sy());
-                g.fakeItem(item, -8, -8);
+                if (coverage >= 100) {
+                    g.fakeItem(item, -8, -8);
+                } else {
+                    // Screen-door transparency works with both immediate and deferred item renderers.
+                    // Draw counts once, outside the mask, so small numbers remain legible.
+                    int bands = Math.max(1, Math.min(3, Math.round(coverage / 25f)));
+                    int left = -8, start = -8, span = 16;
+                    for (int line = 0; line < span; line += 4) {
+                        g.enableScissor(left, start + line, left + span, start + Math.min(span, line + bands));
+                        try {
+                            g.fakeItem(item, -8, -8);
+                        } finally {
+                            g.disableScissor();
+                        }
+                    }
+                }
                 g.itemDecorations(mc.font, item, -8, -8);
             } finally {
                 m.popMatrix();
