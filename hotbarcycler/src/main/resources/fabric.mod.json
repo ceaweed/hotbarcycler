@@ -1,17 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "hotbarcycler",
-  "version": "${version}",
+  "version": "1.1.0-beta.3+mc26.4",
   "name": "Hotbar Cycler",
-  "description": "Cycle through your inventory rows as hotbars using assignable keybinds.",
-  "authors": [],
-  "contact": {},
+  "description": "Rotate inventory rows or columns and customize the in-game inventory previews.",
   "license": "MIT",
-  "environment": "*",
+  "environment": "client",
   "entrypoints": {
-    "main": [
-      "com.example.hotbarcycler.HotbarCyclerMod"
-    ],
     "client": [
       "com.example.hotbarcycler.HotbarCyclerClient"
     ],
@@ -19,14 +14,11 @@
       "com.example.hotbarcycler.ModMenuIntegration"
     ]
   },
-  "mixins": [
-    "hotbarcycler.mixins.json"
-  ],
   "depends": {
-    "fabricloader": ">=0.14.0",
+    "fabricloader": ">=0.20.0",
     "fabric-api": "*",
-    "minecraft": "~1.21.11",
-    "java": ">=21"
+    "minecraft": "~26.4",
+    "java": ">=25"
   },
   "suggests": {
     "modmenu": "*"

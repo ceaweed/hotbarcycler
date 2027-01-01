@@ -1,53 +1,40 @@
 plugins {
-    id 'fabric-loom' version '1.15-SNAPSHOT'
-    id 'maven-publish'
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
-version = project.mod_version
-group = project.maven_group
-
-base {
-    archivesName = project.archives_base_name
-}
+group = "com.example.hotbarcycler"
+version = "1.1.0-beta.3+mc${minecraft_version}"
+base.archivesName = 'hotbarcycler'
 
 repositories {
-    maven { url = "https://maven.terraformersmc.com/releases" }
+    maven { url = 'https://maven.terraformersmc.com/releases/' }
 }
-
-//fabricApi {
-//    configureDataGeneration()
-//}
 
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-
-    // ModMenu — optional at runtime; compile-only so the mod builds without it.
-    modCompileOnly "com.terraformersmc:modmenu:13.0.0"
-}
-
-processResources {
-    inputs.property "version", project.version
-
-    filesMatching("fabric.mod.json") {
-        expand "version": project.version
-    }
-}
-
-tasks.withType(JavaCompile).configureEach {
-    it.options.release = 21
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    compileOnly "com.terraformersmc:modmenu:18.0.0"
 }
 
 java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
 }
 
-jar {
-    from("LICENSE") {
-        rename { "${it}_${project.base.archivesName.get()}"}
+sourceSets.test.java.srcDirs = ['tests']
+['EditorTest', 'com.example.hotbarcycler.RotationTest'].each { entry ->
+    def task = tasks.register("run${entry.tokenize('.').last()}", JavaExec) {
+        dependsOn testClasses
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = entry
+        enableAssertions = true
     }
+    tasks.named('check') { dependsOn task }
 }
+
+tasks.named('test') { enabled = false } // The checks above are standalone Java programs.
