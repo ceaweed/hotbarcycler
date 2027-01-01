@@ -51,3 +51,14 @@ jar {
         rename { "${it}_${project.base.archivesName.get()}"}
     }
 }
+
+sourceSets.test.java.srcDirs = ['tests']
+['EditorTest', 'com.example.hotbarcycler.FeatureTest', 'com.example.hotbarcycler.RotationTest'].each { entry ->
+    def verify = tasks.register("run${entry.tokenize('.').last()}", JavaExec) {
+        dependsOn testClasses
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = entry
+        enableAssertions = true
+    }
+    tasks.named('check') { dependsOn verify }
+}
