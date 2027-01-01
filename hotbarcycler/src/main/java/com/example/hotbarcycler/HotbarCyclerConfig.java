@@ -19,7 +19,7 @@ public class HotbarCyclerConfig {
     // ── Column Preview ────────────────────────────────────────────────────────
     public boolean showColumnPreview       = true;
     public boolean showEmptyColumns        = false;
-    public int     columnPreviewOffsetX    = 0;
+    public int     columnPreviewOffsetX    = 129;
     public int     columnPreviewOffsetY    = 0;
     public int     columnPreviewSlotWidth  = 20;
     public int     columnPreviewSlotHeight = 20;
@@ -54,6 +54,19 @@ public class HotbarCyclerConfig {
     private static final Gson   GSON      = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "hotbarcycler.json";
     private static HotbarCyclerConfig instance;
+
+    public float columnScaleY, rowScaleY, inventoryScaleY;
+    public float columnScale = 1f, rowScale = 1f, inventoryScale = 1f;
+
+    public HotbarCyclerConfig copy() {
+        return GSON.fromJson(GSON.toJson(this), HotbarCyclerConfig.class);
+    }
+
+    public void apply() {
+        HotbarCyclerClient.updateVisibility(get(), this);
+        instance = this;
+        save();
+    }
 
     public static HotbarCyclerConfig get() {
         if (instance == null) instance = load();

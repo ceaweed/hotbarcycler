@@ -1,75 +1,68 @@
-# Hotbar Cycler — Fabric Mod for Minecraft 1.21.10
+# Hotbar Cycler
 
-Cycle through all four rows of your player inventory as if each one were a hotbar, using two assignable keybindings.
+Switch tools, swap a whole row of supplies, or check your inventory without opening the inventory screen. Hotbar Cycler adds eight assignable controls and three movable HUD elements to Minecraft Java Edition.
 
----
+## Install
 
-## How It Works
+1. Choose the Fabric build that matches your Minecraft version. For source code, select the matching branch [1.20.1](https://github.com/ceaweed/hotbarcycler/tree/1.20.1), [1.21.1](https://github.com/ceaweed/hotbarcycler/tree/1.21.1), [1.21.10](https://github.com/ceaweed/hotbarcycler/tree/1.21.10), or [1.21.11](https://github.com/ceaweed/hotbarcycler/tree/1.21.11).
+2. Install Fabric Loader and the matching Fabric API. Put **one** Hotbar Cycler mod JAR in your instance’s `mods` folder. Remove the previous Hotbar Cycler JAR when upgrading.
+3. Start the Fabric profile. Mod Menu is optional and gives you another way to open the settings screen.
 
-Your inventory has 36 "main" slots arranged in 4 rows of 9:
+**Multiplayer on 1.21.1** requires Hotbar Cycler on the server as well as the client. That branch sends cycling requests to the server. The other three branches use standard inventory swap actions.
 
-```
-[ Row 3 ]  slots 27-35   ← virtual hotbar 4
-[ Row 2 ]  slots 18-26   ← virtual hotbar 3
-[ Row 1 ]  slots  9-17   ← virtual hotbar 2
-[Hotbar ]  slots  0-8    ← virtual hotbar 1  (active by default)
-```
+## Set up your controls
 
-Pressing **Next Hotbar Row** swaps the current hotbar with the next row (wraps around).  
-Pressing **Previous Hotbar Row** swaps back.
+Open **Options → Controls → Key Binds** and find **Hotbar Cycler**. The controls start unbound. Start with **Column: Rotate Up**, **Toggle Inventory Overlay**, and **Open Settings**.
 
-The items **physically swap** — the server inventory is updated — so the correct items appear in your hotbar slot bar and can be used immediately.
+For a controller, use your controller mod’s binding screen or map buttons to the keyboard keys you assigned. For example, try D-pad up and down for column rotation and left and right for row cycling. Check for conflicts with existing controls. A controller mod that provides a menu cursor can also operate the layout editor.
 
-An action-bar message ("Hotbar Row X / 4") briefly confirms which row is active each time you cycle.
+| Binding | What it does |
+| --- | --- |
+| Next Hotbar Row | Brings the top inventory row into the hotbar and rotates all nine columns. |
+| Previous Hotbar Row | Rotates the rows in reverse. |
+| Column: Rotate Up | Brings the top item in the selected column into the hotbar. |
+| Column: Rotate Down | Brings the item directly above the hotbar into the selected slot. |
+| Open Settings | Opens the HUD editor while playing. |
+| Toggle Column Preview | Shows or hides the three slots above your selected hotbar slot. |
+| Toggle Row Indicator | Shows or hides the four squares marking your current row. |
+| Toggle Inventory Overlay | Shows your inventory and hotbar. Press again to hide them. |
 
----
+## Try it in a world
 
-## Installation
+1. Put a pickaxe in hotbar slot 1. Place a shovel, a stack of torches, and food in the first inventory column, from top to bottom.
+2. Close your inventory and select slot 1. The preview reads left to right in the same order as the column reads top to bottom.
+3. Press **Column: Rotate Up** once to equip the shovel. Press **Column: Rotate Down** to get the pickaxe back. The other eight hotbar slots stay put.
+4. Try **Next Hotbar Row** and **Previous Hotbar Row** to switch all nine slots together. Cycling moves the actual stacks, including empty slots. Four turns in one direction return them to their starting positions if you make no other changes.
+5. Press **Toggle Inventory Overlay** to check your supplies while moving. This is a read-only preview. Use the regular inventory screen to rearrange individual stacks.
 
-1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft **1.21.10**.
-2. Download [Fabric API](https://modrinth.com/mod/fabric-api) for 1.21.10 and place it in your `mods/` folder.
-3. Build this mod (`./gradlew build`) and place the resulting `.jar` from `build/libs/` into your `mods/` folder.
-4. Launch Minecraft.
+## Customize the HUD
 
----
+Open **Open Settings** in a world or choose Hotbar Cycler’s settings in Mod Menu. The editor shows all three elements, including ones hidden during gameplay. It uses your inventory in a world and example items from the main menu.
 
-## Keybinding Setup
+Click a preview to select it. If two previews overlap, use the upper-left button to cycle through **Column**, **Row**, and **Inventory**. The selected element has a gold outline. Hover over a handle to highlight the edge you’ll change.
 
-1. Open **Options → Controls → Key Binds**.
-2. Search for **"Hotbar Cycler"**.
-3. Assign **Next Hotbar Row** and **Previous Hotbar Row** to your preferred keys.
+| Action | Result |
+| --- | --- |
+| Drag the center | Move the preview. |
+| Drag the left or right edge | Change only the width. |
+| Drag the top or bottom edge | Change only the height. |
+| Drag any corner | Resize proportionally while keeping the opposite corner fixed. |
+| Scroll over a preview or use **− / +** | Resize proportionally. The percentage shows the larger axis scale. |
+| Use **Left**, **Right**, **Up**, or **Down** | Move by one GUI pixel per click. |
+| Choose **Bar: Base** or **Bar: Top** | Move the toolbar out of the way. |
+| Choose **Reset** | Restore the selected element’s default position and scale. |
 
-Both bindings are **unbound by default**.
+Choose **Options** for the selected element. **Column** controls visibility on join, empty columns, slot dimensions, and opacity. **Row** controls visibility on join and square dimensions. **Inventory** controls slot size, visible columns, hotbar spacing, and opacity. Keep **Visible columns** at **9** to see all 36 slots. Lower values hide columns on the right.
 
----
+Choose **Back to layout** to preview changes. **Save** applies all edits. **Cancel** or **Esc** from the layout discards the draft. Pressing **Esc** inside Options returns to the layout. The game keeps running while you edit, so pick a safe spot first.
 
-## Building from Source
+## Troubleshooting
 
-```bash
-git clone <this-repo>
-cd hotbarcycler
-./gradlew build
-# Output: build/libs/hotbarcycler-1.0.0.jar
-```
+- **The column preview disappears.** Select **Column → Options → Show empty columns** to keep it visible even when the three slots are empty. Check the gameplay visibility toggle too.
+- **A preview covers the hotbar.** Select it using the upper-left button, then choose **Reset** and **Save**. Older layouts keep their saved offsets.
+- **Visibility changed when I rejoined.** Gameplay toggles are temporary. Use **Show on join** to set a default for the column preview or row indicator. The full overlay starts hidden on join.
+- **I want to back up my layout.** Copy `config/hotbarcycler.json` from your instance before upgrading.
 
-Requires JDK 21+.
+## Build from source
 
----
-
-## Compatibility
-
-- Minecraft: **1.21.10**
-- Loader: **Fabric** ≥ 0.14.0
-- Fabric API: required
-
-Works in **singleplayer** and on **multiplayer servers** that have the mod installed.
-
----
-
-## Technical Notes
-
-**Why does the server also need this mod for multiplayer?**  
-Inventory swaps must happen server-side so they persist and sync correctly. The client sends a lightweight C2S packet (`hotbarcycler:cycle`) containing the target slot row; the server performs the 9-slot swap and syncs the result back.
-
-**Will my items be safe if I log out mid-cycle?**  
-Yes. The swap is a real inventory modification, so the current state is always saved correctly.
+Check out the branch for your Minecraft version. From the `hotbarcycler` project directory, run `gradlew.bat build` on Windows or `sh gradlew build` on macOS or Linux. Use Java 17 for Minecraft 1.20.1 and Java 21 for the 1.21 branches. Find the mod JAR in `build/libs`. Skip the `-sources.jar` file.
