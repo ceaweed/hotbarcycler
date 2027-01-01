@@ -1,47 +1,30 @@
 package com.example.hotbarcycler;
 
 import com.example.hotbarcycler.screen.HotbarCyclerConfigScreen;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Identifier;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.ContainerInput;
 
 public class HotbarCyclerClient implements ClientModInitializer {
-
-    private static final KeyBinding.Category CATEGORY = KeyBinding.Category.create(Identifier.of("key.categories.hotbarcycler"));
-
-    /**
-     * PlayerScreenHandler screen-slot offsets for each inventory section.
-     *
-     * The player screen handler lays out slots as:
-     *   0       = crafting result
-     *   1-4     = crafting grid
-     *   5-8     = armor
-     *   9-35    = main inventory rows 1-3  (PlayerInventory.main[9..35])
-     *   36-44   = hotbar                  (PlayerInventory.main[0..8])
-     *   45      = offhand
-     *
-     * SlotActionType.SWAP with button 0-8 swaps slotId ↔ hotbar[button].
-     * Three such swaps chain-cycle the four rows with zero stacking risk.
-     */
-    private static final int HOTBAR = 36;  // unused directly but kept for clarity
-    private static final int ROW1   = 9;
-    private static final int ROW2   = 18;
-    private static final int ROW3   = 27;
-
-    private static KeyBinding nextHotbarKey;
-    private static KeyBinding prevHotbarKey;
-    private static KeyBinding nextColumnKey;
-    private static KeyBinding prevColumnKey;
-    private static KeyBinding openSettingsKey;
-    private static KeyBinding toggleColumnPreviewKey;
-    private static KeyBinding toggleRowIndicatorKey;
-    private static KeyBinding toggleInventoryOverlayKey;
+    private static final KeyMapping.Category CATEGORY =
+            KeyMapping.Category.register(Identifier.fromNamespaceAndPath("hotbarcycler", "hotbarcycler"));
+    private static KeyMapping nextHotbarKey;
+    private static KeyMapping prevHotbarKey;
+    private static KeyMapping nextColumnKey;
+    private static KeyMapping prevColumnKey;
+    private static KeyMapping openSettingsKey;
+    private static KeyMapping toggleColumnPreviewKey;
+    private static KeyMapping toggleRowIndicatorKey;
+    private static KeyMapping toggleInventoryOverlayKey;
 
     private static int     currentPage             = 0;
     private static boolean columnPreviewVisible    = true;
@@ -73,97 +56,57 @@ public class HotbarCyclerClient implements ClientModInitializer {
             rowIndicatorVisible     = HotbarCyclerConfig.get().showRowIndicator;
         });
 
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null) return;
 
-            while (openSettingsKey.wasPressed())
-                client.setScreen(new HotbarCyclerConfigScreen(client.currentScreen));
-            while (toggleColumnPreviewKey.wasPressed())
-                columnPreviewVisible = !columnPreviewVisible;
-            while (toggleRowIndicatorKey.wasPressed())
-                rowIndicatorVisible = !rowIndicatorVisible;
-            while (toggleInventoryOverlayKey.wasPressed())
-                inventoryOverlayVisible = !inventoryOverlayVisible;
-
-            while (nextHotbarKey.wasPressed()) {
-                rotateRows(client, true);
-                currentPage = (currentPage + 1) % 4;
-            }
-            while (prevHotbarKey.wasPressed()) {
-                rotateRows(client, false);
-                currentPage = (currentPage - 1 + 4) % 4;
-            }
-
-            int sel = client.player.getInventory().getSelectedSlot();
-            while (nextColumnKey.wasPressed())
-                rotateColumn(client, sel, true);
-            while (prevColumnKey.wasPressed())
-                rotateColumn(client, sel, false);
-        });
+        HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR,
+                Identifier.fromNamespaceAndPath("hotbarcycler", "previews"),
+                (graphics, delta) -> drawHud(graphics));
+        ClientTickEvents.END_CLIENT_TICK.register(HotbarCyclerClient::tick);
     }
 
-    /**
-     * Rotates all 9 inventory columns by one row.
-     *
-     * Uses SlotActionType.SWAP: clickSlot(syncId, slotId, button=col, SWAP, player)
-     * swaps the item at screen slot [slotId] with hotbar slot [col].
-     *
-     * next=true  (↑): hotbar ← row1 ← row2 ← row3 ← old hotbar
-     *   swap(row3[c], c) → hotbar[c]=row3, row3[c]=hotbar
-     *   swap(row2[c], c) → hotbar[c]=row2, row2[c]=old row3 ✓
-     *   swap(row1[c], c) → hotbar[c]=row1 ✓, row1[c]=old row2 ✓
-     *   result: hotbar=row1, row1=row2, row2=row3, row3=old hotbar ✓
-     *
-     * next=false (↓): hotbar ← row3 ← row2 ← row1 ← old hotbar
-     *   swap(row1[c], c) → hotbar[c]=row1, row1[c]=hotbar
-     *   swap(row2[c], c) → hotbar[c]=row2, row2[c]=old row1 ✓
-     *   swap(row3[c], c) → hotbar[c]=row3 ✓, row3[c]=old row2 ✓
-     *   result: hotbar=row3, row3=row2, row2=row1, row1=old hotbar ✓
-     */
-    private static void rotateRows(MinecraftClient client, boolean next) {
-        int syncId = client.player.playerScreenHandler.syncId;
-        for (int c = 0; c < 9; c++) {
-            if (next) {
-                swap(client, syncId, ROW3 + c, c);
-                swap(client, syncId, ROW2 + c, c);
-                swap(client, syncId, ROW1 + c, c);
-            } else {
-                swap(client, syncId, ROW1 + c, c);
-                swap(client, syncId, ROW2 + c, c);
-                swap(client, syncId, ROW3 + c, c);
-            }
+    private static void drawHud(GuiGraphicsExtractor g) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.player.isSpectator() || client.gui.screen() != null) return;
+        if (columnPreviewVisible) draw(g, client, HudPart.COLUMN);
+        if (rowIndicatorVisible) draw(g, client, HudPart.ROW);
+        if (inventoryOverlayVisible) draw(g, client, HudPart.INVENTORY);
+    }
+
+    private static void draw(GuiGraphicsExtractor g, Minecraft client, HudPart part) {
+        HotbarCyclerConfig config = HotbarCyclerConfig.get();
+        HudRenderer.draw(g, client, config, part, part.box(config, g.guiWidth(), g.guiHeight()), false);
+    }
+
+    private static void tick(Minecraft client) {
+        if (client.player == null || client.gameMode == null || client.gui.screen() != null
+                || client.player.containerMenu != client.player.inventoryMenu || client.player.isSpectator()) return;
+        if (openSettingsKey.consumeClick()) {
+            client.gui.setScreen(new HotbarCyclerConfigScreen(null));
+            return;
         }
+        while (toggleColumnPreviewKey.consumeClick()) columnPreviewVisible = !columnPreviewVisible;
+        while (toggleRowIndicatorKey.consumeClick()) rowIndicatorVisible = !rowIndicatorVisible;
+        while (toggleInventoryOverlayKey.consumeClick()) inventoryOverlayVisible = !inventoryOverlayVisible;
+        while (nextHotbarKey.consumeClick()) rotateRows(client, true);
+        while (prevHotbarKey.consumeClick()) rotateRows(client, false);
+        int slot = client.player.getInventory().getSelectedSlot();
+        while (nextColumnKey.consumeClick()) rotateColumn(client, slot, true);
+        while (prevColumnKey.consumeClick()) rotateColumn(client, slot, false);
     }
 
-    /**
-     * Rotates a single inventory column (same SWAP chain, one column only).
-     */
-    private static void rotateColumn(MinecraftClient client, int col, boolean next) {
-        int syncId = client.player.playerScreenHandler.syncId;
-        if (next) {
-            swap(client, syncId, ROW3 + col, col);
-            swap(client, syncId, ROW2 + col, col);
-            swap(client, syncId, ROW1 + col, col);
-        } else {
-            swap(client, syncId, ROW1 + col, col);
-            swap(client, syncId, ROW2 + col, col);
-            swap(client, syncId, ROW3 + col, col);
-        }
+    private static void rotateRows(Minecraft client, boolean next) {
+        for (int column = 0; column < 9; column++) rotateColumn(client, column, next);
+        currentPage = (currentPage + (next ? 1 : 3)) % 4;
     }
 
-    /**
-     * Fires a SWAP click: swaps screen slot [slotId] with hotbar slot [hotbarIndex].
-     * clickSlot() updates the client inventory immediately and sends a
-     * ClickSlotC2SPacket so the server stays in sync — no custom networking needed.
-     */
-    private static void swap(MinecraftClient client, int syncId, int slotId, int hotbarIndex) {
-        client.interactionManager.clickSlot(
-                syncId, slotId, hotbarIndex, SlotActionType.SWAP, client.player);
+    private static void rotateColumn(Minecraft client, int column, boolean next) {
+        int menu = client.player.inventoryMenu.containerId;
+        Rotation.apply(column, next, (slot, button) ->
+                client.gameMode.handleContainerInput(menu, slot, button, ContainerInput.SWAP, client.player));
     }
 
-    private static KeyBinding reg(String id) {
-        return KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                id, InputUtil.Type.KEYSYM, InputUtil.UNKNOWN_KEY.getCode(), CATEGORY));
+    private static KeyMapping reg(String id) {
+        return KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                id, InputConstants.UNKNOWN.getValue(), CATEGORY));
     }
 
     // Keep temporary keybind toggles when only the layout changed.
