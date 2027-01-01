@@ -8,6 +8,40 @@ public class FeatureTest {
         HotbarCyclerConfig c = new com.google.gson.Gson().fromJson("{\"columnScale\":1.3,\"columnPreviewOffsetX\":8}", HotbarCyclerConfig.class);
         assert c.columnMode == Mode.TOGGLE && c.columnAnchor == Anchor.DEFAULT;
         assert c.gap == 2 && !c.controller && c.locked == 0;
+        assert c.columnItems == 100 && c.inventoryItems == 100 && c.rowFill == 100;
+        assert !c.autoHide && !c.textureSlots && c.custom == null;
+        assert Pad.modifier(c) == Pad.LS && Pad.wheel(c) == Pad.RS;
+        var keys = java.nio.ByteBuffer.allocate(15);
+        int[] expected = {Pad.A, Pad.B, Pad.X, Pad.Y, Pad.LB, Pad.RB, Pad.BACK, Pad.START,
+                0, Pad.LS, Pad.RS, Pad.UP, Pad.RIGHT, Pad.DOWN, Pad.LEFT};
+        for (int i = 0; i < expected.length; i++) {
+            keys.put(i, (byte) 1);
+            assert Pad.decode(keys, -1, -1) == expected[i];
+            keys.put(i, (byte) 0);
+        }
+        assert Pad.decode(keys, .5f, 1f) == (Pad.LT | Pad.RT);
+        var saved = c.copy();
+        saved.columnAnchor = Anchor.HOTBAR;
+        saved.inventoryScaleY = 1.75f;
+        saved.horizontalRow = true;
+        saved.gap = 4;
+        saved.custom = saved.layout();
+        var loaded = saved.copy();
+        loaded.locked = 42;
+        loaded.controller = true;
+        loaded.modifierButton = loaded.wheelButton = 1;
+        new HotbarCyclerConfig().layout().restore(loaded);
+        assert !saved.layout().equals(loaded.layout());
+        loaded.custom.restore(loaded);
+        assert saved.layout().equals(loaded.layout()) && loaded.locked == 42 && loaded.controller;
+        assert Pad.modifier(loaded) == Pad.LB && Pad.wheel(loaded) == Pad.RB;
+        var inventory = new Cycling.Visibility();
+        inventory.reset(true);
+        inventory.afterSwap(10, 1, false);
+        assert inventory.visible(Mode.TOGGLE, 11);
+        inventory.afterSwap(15, 1, true);
+        assert !inventory.visible(Mode.TOGGLE, 16) && inventory.visible(Mode.TIMED, 1014);
+        assert !inventory.visible(Mode.TIMED, 1015);
         for (int mask = 0; mask < 512; mask++) {
             for (int col = 0; col < 9; col++) {
                 int index = col + 9;
@@ -67,3 +101,4 @@ public class FeatureTest {
         System.out.println("Feature checks passed");
     }
 }
+

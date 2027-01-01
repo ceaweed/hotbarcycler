@@ -116,10 +116,10 @@ public class HotbarCyclerConfigScreen extends Screen {
 
     private int pages() {
         return switch (group) {
-            case 0 -> selected == HudPart.INVENTORY ? 4 : 2;
-            case 1 -> 2;
+            case 0 -> selected == HudPart.INVENTORY ? 5 : 3;
+            case 1 -> 3;
             case 2 -> 3;
-            default -> 1;
+            default -> 2;
         };
     }
 
@@ -180,11 +180,21 @@ public class HotbarCyclerConfigScreen extends Screen {
         if (group == 1 && page == 1) {
             describe("Layout presets", "Presets reposition all three previews.",
                     "Return to the layout to preview or undo.");
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 4; i++) {
                 int id = i;
-                row(new String[]{"Classic", "Compact", "Wide margins"}[i], () -> preset(id), () -> preset(id));
+                row(new String[]{"Classic", "Minimal", "Wide margins", "Controller"}[i], () -> preset(id), () -> preset(id));
             }
-            row("Reset selected position and size", this::resetPlacement, this::resetPlacement);
+
+        }
+        if (group == 1 && page == 2) {
+            describe("Custom layout", "Store your layout before trying a preset.",
+                    "Save in the editor to keep your changes.");
+            Runnable store = () -> c.custom = c.layout();
+            row(c.custom == null ? "Store current layout" : "Replace stored layout", store, store);
+            if (c.custom != null) {
+                Runnable restore = () -> c.custom.restore(c);
+                row("Load stored layout", restore, restore);
+            }
         }
         if (group == 2 && page == 0) {
             describe("Cycling behavior", "Skip empty rows or empty slots in one column.",
@@ -211,11 +221,18 @@ public class HotbarCyclerConfigScreen extends Screen {
                         cy - 54 + i / 3 * 28, 90, flip);
             }
         }
-        if (group == 3) {
-            describe("Windows controller", "Click and hold the left stick for D-pad swaps.",
-                    "Hold the right stick down and tilt for a row.");
-            flag("XInput controls", c.controller, () -> c.controller = !c.controller);
-            flag("Stick + D-pad", c.modifier, () -> c.modifier = !c.modifier);
+        if (group == 3 && page == 1) {
+            describe("Gamepad shortcuts", "Hold the modifier with a face button.",
+                    "Bottom: inventory   Left: column   Top: row");
+            choice("Modifier", c.modifierButton, new String[]{"Left stick","Left bumper","Back"}, n -> c.modifierButton = n);
+            choice("Wheel button", c.wheelButton, new String[]{"Right stick","Right bumper"}, n -> c.wheelButton = n);
+            flag("Preview shortcuts", c.padPreviews, () -> c.padPreviews = !c.padPreviews);
+        }
+        if (group == 3 && page == 0) {
+            describe("Controller", "Hold the modifier and use the D-pad.",
+                    "Hold the wheel button and tilt the right stick.");
+            flag("Gamepad controls", c.controller, () -> c.controller = !c.controller);
+            flag("Modifier + D-pad", c.modifier, () -> c.modifier = !c.modifier);
             flag("Row wheel", c.wheel, () -> c.wheel = !c.wheel);
             choice("Hints", c.promptStyle, new String[]{"Xbox","PlayStation","Nintendo","Off"}, n -> c.promptStyle = n);
         }
@@ -229,7 +246,15 @@ public class HotbarCyclerConfigScreen extends Screen {
 
     private void previewOptions(HotbarCyclerConfig c) {
         boolean col = selected == HudPart.COLUMN, row = selected == HudPart.ROW;
-        if (page == 0) {
+        if (page == pages() - 1) {
+            describe(selected.label + " opacity", row ? "Adjust the solid part of the active marker." : "Lower settings show gaps through the icon.",
+                    "Zero hides the " + (row ? "fill." : "item and its count."));
+            if (row) number("Active fill", c.rowFill, 0, 100, 5, "%", n -> c.rowFill = n);
+            else number("Item coverage", col ? c.columnItems : c.inventoryItems, 0, 100, 25, "%", n -> {
+                if (col) c.columnItems = n; else c.inventoryItems = n;
+            });
+            if (!col && !row) flag("Hide after swap (Toggle)", c.autoHide, () -> c.autoHide = !c.autoHide);
+        } else if (page == 0) {
             String[] modes = {"Toggle", "Always", "Hold", "After cycling", "Hidden"};
             int mode = c.mode(selected).ordinal();
             describe(selected.label + " visibility", new String[]{"Press the preview key to show or hide it.",
@@ -282,16 +307,20 @@ public class HotbarCyclerConfigScreen extends Screen {
             flag("Item count and durability", c.totals, () -> c.totals = !c.totals);
         } else {
             describe("Inventory style", "The accent also colors the active row marker.",
-                    "Gray slots override the background setting.");
+                    "Textured slots use your resource pack.");
             choice("Accent", c.accent, new String[]{"Blue","Gold","Mint","Pink","White"}, n -> c.accent = n);
             number("Slot spacing", c.gap, 0, 12, 1, " px", n -> c.gap = n);
-            flag("Classic gray slots", c.vanillaStyle, () -> c.vanillaStyle = !c.vanillaStyle);
+            choice("Slot style", c.textureSlots ? 2 : c.vanillaStyle ? 1 : 0, new String[]{"Plain","Gray","Textured"}, n -> {
+                c.vanillaStyle = n == 1;
+                c.textureSlots = n == 2;
+            });
         }
     }
 
     private void preset(int id) {
         var c = draft;
-        c.verticalColumn = id == 1;
+        new HotbarCyclerConfig().layout().restore(c);
+        c.verticalColumn = id == 1 || id == 3;
         c.horizontalRow = id == 1;
         for (HudPart p : HudPart.values()) {
             p.anchor(c, HotbarCyclerConfig.Anchor.DEFAULT);
@@ -306,12 +335,22 @@ public class HotbarCyclerConfigScreen extends Screen {
                 x = p == HudPart.COLUMN ? width - 16 - p.baseWidth(c) : 16;
                 y = height - 50 - p.baseHeight(c);
             }
+            if (id == 3) {
+                size = 1.25f;
+                p.anchor(c, p == HudPart.INVENTORY ? HotbarCyclerConfig.Anchor.CENTER : HotbarCyclerConfig.Anchor.HOTBAR);
+                x = (width - Math.round(p.baseWidth(c) * size)) / 2;
+                y = (height - Math.round(p.baseHeight(c) * size)) / 2;
+                if (p != HudPart.INVENTORY) {
+                    x = p == HudPart.COLUMN ? width / 2 + 99 : width / 2 - 99 - Math.round(p.baseWidth(c) * size);
+                    y = height - 10 - Math.round(p.baseHeight(c) * size);
+                }
+            }
             p.place(c, width, height, x, y, size, size);
         }
     }
 
     public void controllerTick(boolean focused) {
-        Pad.poll(focused && draft.controller);
+        Pad.poll(focused && (draft.controller || HotbarCyclerConfig.get().controller));
         if (!Pad.connected() || start != null) return;
         if (Pad.pressed(Pad.B)) { close(); return; }
         if (options) {
@@ -326,7 +365,7 @@ public class HotbarCyclerConfigScreen extends Screen {
         }
         if (Pad.pressed(Pad.START)) { draft.apply(); close(); return; }
         if (Pad.pressed(Pad.X)) { open(group, Math.min(page, pages() - 1)); return; }
-        if (Pad.pressed(Pad.Y)) { history(false); return; }
+        if (Pad.pressed(Pad.Y)) { history(Pad.down(Pad.BACK)); return; }
         if (Pad.pressed(Pad.LB)) select(HudPart.values()[(selected.ordinal() + 2) % 3]);
         if (Pad.pressed(Pad.RB)) select(HudPart.values()[(selected.ordinal() + 1) % 3]);
         if (Pad.repeating(Pad.UP)) move(0, -1);
@@ -360,7 +399,7 @@ public class HotbarCyclerConfigScreen extends Screen {
             int y = locks ? cy - 54 + focusRow / 3 * 28 : cy - 58 + focusRow * 24;
             HudRenderer.outline(g, x - 2, y - 2, locks ? 94 : 280, 24, 0xFF61F7EA);
         }
-        String note = group == 3 && draft.controller && !Pad.connected() ? "No Windows XInput controller detected"
+        String note = group == 3 && draft.controller && !Pad.connected() ? "No mapped gamepad detected"
                 : padHints() ? padHint() : "Changes apply when you save the layout.";
         text(g, note, cx, cy + 101, 0xFFDBE8F5);
     }
@@ -447,6 +486,15 @@ public class HotbarCyclerConfigScreen extends Screen {
         g.fill(0, 0, width, height, options ? 0xF411151D : 0x5511151D);
         int cx = width / 2;
         if (options) {
+            if (group == 0 && width >= 520) {
+                int limit = width / 2 - 170;
+                float scale = Math.min(1f, Math.min((float) limit / selected.baseWidth(draft),
+                        (float) (height - 24) / selected.baseHeight(draft)));
+                int w = Math.round(scale * selected.baseWidth(draft));
+                int h = Math.round(scale * selected.baseHeight(draft));
+                HudRenderer.draw(g, client, draft, selected,
+                        new Box((limit - w) / 2 + 4, (height - h) / 2, w, h, scale, scale), true);
+            }
             instructions(g, cx);
         } else {
             if (client.player == null) {
@@ -456,7 +504,7 @@ public class HotbarCyclerConfigScreen extends Screen {
             guides(g);
             hover = start != null ? handle : !overBar(mx, my) && box(selected).contains(mx, my)
                     ? box(selected).handle(mx, my) : null;
-            for (HudPart p : HudPart.values()) if (p != selected) drawPart(g, p, 0x998CCBFF);
+            for (HudPart p : HudPart.values()) if (p != selected) drawPart(g, p, !overBar(mx, my) && hit(mx, my) == p ? 0xFF61F7EA : 0x998CCBFF);
             drawPart(g, selected, 0xFFFFDC73);
             if (start == null) {
                 g.fill(cx - 156, barY - 3, cx + 156, barY + 58, 0xEB11151D);
