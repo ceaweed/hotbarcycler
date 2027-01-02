@@ -37,11 +37,15 @@ public class HotbarCyclerClient implements ClientModInitializer {
     public static int wheelTarget() { return wheelTarget; }
     static long now() { return System.nanoTime() / 1_000_000L; }
     private static boolean visible(HudPart p) {
-        return state[p.ordinal()].visible(HotbarCyclerConfig.get().mode(p), now());
+        return !hidden && state[p.ordinal()].visible(HotbarCyclerConfig.get().mode(p), now());
     }
     public static boolean isColumnPreviewVisible() { return visible(HudPart.COLUMN); }
     public static boolean isRowIndicatorVisible() { return visible(HudPart.ROW); }
     public static boolean isInventoryOverlayVisible() { return visible(HudPart.INVENTORY); }
+    static long lastSwap;
+    static int swapColumn, turns;
+    private static boolean hidden;
+    private static int combatTick;
     static float motion(HudPart p) { return state[p.ordinal()].transition(now()); }
     static float opacity(HudPart p) { return state[p.ordinal()].opacity(now()); }
 
@@ -65,6 +69,7 @@ public class HotbarCyclerClient implements ClientModInitializer {
         for (int i = 0; i < rows.length; i++) rows[i] = reg("key.hotbarcycler.row_" + (i + 1));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             currentPage = 0;
+            lastSwap = 0; hidden = false; combatTick = 0;
             wheelOpen = false;
             updateVisibility(null, HotbarCyclerConfig.get());
         });
@@ -110,6 +115,15 @@ public class HotbarCyclerClient implements ClientModInitializer {
         }
         boolean playing = client.player != null && client.gameMode != null && client.gui.screen() == null && client.isWindowActive()
                 && client.player.containerMenu == client.player.inventoryMenu && !client.player.isSpectator();
+        if (playing) {
+            var p = client.player;
+            int hit = Math.max(p.getLastHurtMobTimestamp(), p.getLastHurtByMobTimestamp());
+            if (combatTick > p.tickCount) combatTick = 0;
+            if (p.hurtTime > 0 || p.swinging && client.crosshairPickEntity instanceof net.minecraft.world.entity.LivingEntity)
+                combatTick = p.tickCount;
+            combatTick = Math.max(combatTick, hit);
+            hidden = Visuals.hide(c, combatTick > 0 ? p.tickCount - combatTick : -1, p.isSwimming(), p.isPassenger());
+        }
         Pad.poll(playing && c.controller);
         if (!playing) {
             wheelOpen = false;
@@ -165,6 +179,7 @@ public class HotbarCyclerClient implements ClientModInitializer {
             }
         }
         long time = now();
+        lastSwap = time; turns = amount; swapColumn = column;
         for (HudPart part : HudPart.values())
             state[part.ordinal()].afterSwap(time, c.duration, c.autoHide && part == HudPart.INVENTORY
                     && c.inventoryMode == HotbarCyclerConfig.Mode.TOGGLE);
@@ -181,3 +196,4 @@ public class HotbarCyclerClient implements ClientModInitializer {
                 id, InputConstants.UNKNOWN.getValue(), CATEGORY));
     }
 }
+
