@@ -144,8 +144,8 @@ public class HotbarCyclerConfigScreen extends Screen {
     private String[] tabs() {
         return switch (group) {
             case 0 -> selected == HudPart.INVENTORY
-                    ? new String[]{"Show", "Size", "Details", "Colors", "Opacity", "Anchor"}
-                    : new String[]{"Show", "Size", "Opacity", "Position"};
+                    ? new String[]{"Show", "Size", "Details", "Colors", "Style", "Anchor"}
+                    : new String[]{"Show", "Size", "Style", "Position"};
 
             case 2 -> new String[]{"Behavior", "Lock slots"};
             default -> new String[]{"Appearance", "Auto-hide", "Guides", "Motion"};
@@ -164,9 +164,8 @@ public class HotbarCyclerConfigScreen extends Screen {
 
     private int[] menuBounds(int cx, int cy, int i) {
         if (i < 3) return new int[]{cx-138, cy-80 + i*23, 276};
-        if (i == 3) return new int[]{cx-138, cy+5, 276};
-        if (i == 6) return new int[]{cx-138, cy+51, 276};
-        return new int[]{cx-138 + (i == 5 || i == 8 ? 140 : 0), cy+(i<6 ? 28 : 79), 136};
+        if (i < 6) return new int[]{cx-138, cy+5+(i-3)*23, 276};
+        return new int[]{cx-138+(i-6)*140, cy+79, 136};
     }
 
     private void mainMenu(int cx, int cy) {
@@ -175,11 +174,6 @@ public class HotbarCyclerConfigScreen extends Screen {
             entry(cx,cy,element(p) + "   /   " + mode, () -> { selected = p; open(0,0); });
         }
         entry(cx,cy,"Arrange HUD", this::arrange);
-        entry(cx,cy,"Style: " + (draft.defaultStyle ? "Default" : "Transparent"), () -> {
-            remember();
-            draft.defaultStyle = !draft.defaultStyle;
-            rebuild();
-        });
         entry(cx,cy,"HUD effects", () -> open(1,0));
         entry(cx,cy,"Cycling", () -> open(2,0));
         entry(cx,cy,"Cancel", this::close);
@@ -317,13 +311,16 @@ public class HotbarCyclerConfigScreen extends Screen {
     private void previewOptions(HotbarCyclerConfig c) {
         boolean col = selected == HudPart.COLUMN, row = selected == HudPart.ROW;
         if (page == pages() - 2) {
-            describe(selected.label + " opacity", row ? "Adjust the solid part of the active marker." : "Lower values make the icons transparent.",
-                    "Zero hides the " + (row ? "fill." : "item and its count."));
-            if (!row && !c.defaultStyle) number("Background", Math.round((col ? c.columnPreviewAlpha : c.inventoryOverlayAlpha) * 100 / 255f), 0, 100, 5, "%", n -> {
+            boolean framed = c.framed(selected);
+            describe(selected.label + " style", "Only this preview changes.",
+                    framed ? "Uses the hotbar frame from your resource pack." : "Use opacity to adjust what stays visible.");
+            choice("Style", framed ? 1 : 0, new String[]{"Transparent", "Default"},
+                    n -> c.setFramed(selected, n == 1));
+            if (!row && !framed) number("Background", Math.round((col ? c.columnPreviewAlpha : c.inventoryOverlayAlpha) * 100 / 255f), 0, 100, 5, "%", n -> {
                 int alpha = Math.round(n * 255 / 100f);
                 if (col) c.columnPreviewAlpha = alpha; else c.inventoryOverlayAlpha = alpha;
             });
-            number(c.defaultStyle ? "Frame opacity" : "Border opacity", col ? c.columnBorder : row ? c.rowBorder : c.inventoryBorder, 0, 100, 5, "%", n -> {
+            number(framed ? "Frame opacity" : "Border opacity", col ? c.columnBorder : row ? c.rowBorder : c.inventoryBorder, 0, 100, 5, "%", n -> {
                 if (col) c.columnBorder = n; else if (row) c.rowBorder = n; else c.inventoryBorder = n;
             });
             if (row) number("Active fill", c.rowFill, 0, 100, 5, "%", n -> c.rowFill = n);
@@ -383,7 +380,7 @@ public class HotbarCyclerConfigScreen extends Screen {
             flag("Item count and durability", c.totals, () -> c.totals = !c.totals);
         } else {
             describe("Inventory highlights", "Choose the highlight color and slot spacing.",
-                    "Change the HUD style on the main menu.");
+                    "Use Style to change the inventory frame.");
             choice("Accent", c.accent, new String[]{"Blue","Gold","Mint","Pink","White"}, n -> c.accent = n);
             number("Space between slots", c.gap, 0, 12, 1, " px", n -> c.gap = n);
 
