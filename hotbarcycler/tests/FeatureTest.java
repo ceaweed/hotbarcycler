@@ -131,6 +131,27 @@ public class FeatureTest {
         c.snap = false;
         ROW.drag(c,427,240,dock,Handle.MOVE,9,-23);
         assert !c.docked() && ROW.box(c,427,240).x()==dock.x()+9;
+        var layout = new HotbarCyclerConfig();
+        assert COLUMN.stackLabel(layout).equals("Stack: Horizontal");
+        COLUMN.toggleStack(layout);
+        assert COLUMN.stackLabel(layout).equals("Stack: Vertical");
+        assert COLUMN.baseHeight(layout) > COLUMN.baseWidth(layout);
+        assert ROW.stackLabel(layout).equals("Stack: Vertical");
+        ROW.toggleStack(layout);
+        assert ROW.stackLabel(layout).equals("Stack: Horizontal");
+        assert ROW.baseWidth(layout) > ROW.baseHeight(layout);
+        for (Dock dockSide : new Dock[]{Dock.LEFT, Dock.RIGHT}) {
+            layout.rowDock = dockSide;
+            var undo = layout.copy();
+            assert ROW.stackLabel(layout).equals("Stack: Vertical");
+            ROW.toggleStack(layout);
+            assert !layout.docked() && layout.copy().horizontal() && undo.rowDock == dockSide;
+            ROW.toggleStack(layout);
+            assert !layout.horizontal() && layout.verticalColumn;
+        }
+        var unchanged = layout.layout();
+        INVENTORY.toggleStack(layout);
+        assert INVENTORY.stackLabel(layout).isEmpty() && unchanged.equals(layout.layout());
         System.out.println("Feature checks passed");
     }
 }

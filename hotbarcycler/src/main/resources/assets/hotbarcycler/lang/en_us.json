@@ -1,7 +1,7 @@
 {
   "key.category.hotbarcycler.hotbarcycler": "Hotbar Cycler",
-  "key.hotbarcycler.next": "Next Hotbar Row",
-  "key.hotbarcycler.prev": "Previous Hotbar Row",
+  "key.hotbarcycler.next": "Row: Rotate Up",
+  "key.hotbarcycler.prev": "Row: Rotate Down",
   "key.hotbarcycler.column_next": "Column: Rotate Up",
   "key.hotbarcycler.column_prev": "Column: Rotate Down",
   "key.hotbarcycler.open_settings": "Open Settings",
