@@ -53,6 +53,7 @@ public class HotbarCyclerConfig {
     private static HotbarCyclerConfig instance;
 
     private void normalize() {
+        migrateStyles();
         if (rowDock == null) rowDock = Dock.FREE;
         dockGap = Math.min(64, Math.max(0, dockGap));
         if (columnMode == null) columnMode = Mode.TOGGLE;
@@ -83,7 +84,36 @@ public class HotbarCyclerConfig {
     public enum Dock { FREE, LEFT, RIGHT }
     public Dock rowDock = Dock.FREE;
     public int dockGap;
-    public boolean defaultStyle;
+    public enum Style { TRANSPARENT, DEFAULT }
+    private Boolean defaultStyle; // 1.8.0 only, dropped when the migrated config is saved
+    private Style columnStyle, rowStyle, inventoryStyle;
+
+    void migrateStyles() {
+        Style previous = Boolean.TRUE.equals(defaultStyle) ? Style.DEFAULT : Style.TRANSPARENT;
+        if (columnStyle == null) columnStyle = previous;
+        if (rowStyle == null) rowStyle = previous;
+        if (inventoryStyle == null) inventoryStyle = previous;
+        defaultStyle = null;
+    }
+
+    public boolean framed(HudPart part) {
+        Style value = switch (part) {
+            case COLUMN -> columnStyle;
+            case ROW -> rowStyle;
+            case INVENTORY -> inventoryStyle;
+        };
+        return value == null ? Boolean.TRUE.equals(defaultStyle) : value == Style.DEFAULT;
+    }
+
+    public void setFramed(HudPart part, boolean enabled) {
+        Style value = enabled ? Style.DEFAULT : Style.TRANSPARENT;
+        switch (part) {
+            case COLUMN -> columnStyle = value;
+            case ROW -> rowStyle = value;
+            case INVENTORY -> inventoryStyle = value;
+        }
+    }
+
     public boolean docked() { return rowDock == Dock.LEFT || rowDock == Dock.RIGHT; }
     public boolean horizontal() { return !docked() && horizontalRow; }
     public boolean autoHide, padPreviews;
