@@ -35,13 +35,17 @@ public class HotbarCyclerClient implements ClientModInitializer {
     public static int getCurrentPage() { return currentPage; }
     public static boolean wheelOpen() { return wheelOpen; }
     public static int wheelTarget() { return wheelTarget; }
-    static long now() { return System.nanoTime() / 1_000_000L; }
+    public static long now() { return System.nanoTime() / 1_000_000L; }
     private static boolean visible(HudPart p) {
         return !hidden && state[p.ordinal()].visible(HotbarCyclerConfig.get().mode(p), now());
     }
     public static boolean isColumnPreviewVisible() { return visible(HudPart.COLUMN); }
     public static boolean isRowIndicatorVisible() { return visible(HudPart.ROW); }
     public static boolean isInventoryOverlayVisible() { return visible(HudPart.INVENTORY); }
+    public static final Slide slide = new Slide();
+    private static final net.minecraft.world.item.ItemStack[] outgoing = new net.minecraft.world.item.ItemStack[9];
+
+    public static net.minecraft.world.item.ItemStack outgoing(int slot) { return outgoing[slot]; }
     static long lastSwap;
     static int swapColumn, turns;
     private static boolean hidden;
@@ -69,7 +73,7 @@ public class HotbarCyclerClient implements ClientModInitializer {
         for (int i = 0; i < rows.length; i++) rows[i] = reg("key.hotbarcycler.row_" + (i + 1));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             currentPage = 0;
-            lastSwap = 0; hidden = false; combatTick = 0;
+            slide.reset(); java.util.Arrays.fill(outgoing,null); lastSwap = 0; hidden = false; combatTick = 0;
             wheelOpen = false;
             updateVisibility(null, HotbarCyclerConfig.get());
         });
@@ -90,7 +94,20 @@ public class HotbarCyclerClient implements ClientModInitializer {
 
     private static void draw(GuiGraphicsExtractor g, Minecraft client, HudPart part) {
         HotbarCyclerConfig config = HotbarCyclerConfig.get();
-        HudRenderer.draw(g, client, config, part, part.box(config, g.guiWidth(), g.guiHeight()), false);
+        var box = part.box(config, g.guiWidth(), g.guiHeight());
+        if (part == HudPart.ROW && config.docked() && client.player != null
+                && !client.player.getOffhandItem().isEmpty()) {
+            boolean left = client.player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
+            if (left == (config.rowDock == HotbarCyclerConfig.Dock.LEFT)) {
+                int x = box.x() + (left ? -29 : 29);
+                box = new HudPart.Box(Math.max(0,Math.min(x,g.guiWidth()-box.w())),box.y(),box.w(),box.h(),1,1);
+            }
+        }
+        HudRenderer.draw(g, client, config, part, box, false);
+        if (part == HudPart.INVENTORY && config.equipment) {
+            for (Gear gear : Gear.values()) if (gear.position(config) != null)
+                HudRenderer.drawGear(g,client,config,gear,gear.box(config,g.guiWidth(),g.guiHeight()),false,-1,-1);
+        }
     }
 
     private static void visibility(HudPart part, KeyMapping key, HotbarCyclerConfig c) {
@@ -170,6 +187,10 @@ public class HotbarCyclerClient implements ClientModInitializer {
 
     private static void rotate(Minecraft client, HotbarCyclerConfig c, int column, int amount) {
         if (amount == 0) return;
+        if (c.slideHotbar) {
+            for (int i=0;i<9;i++) if (Slide.affected(column,c.locked,i))
+                outgoing[i] = client.player.getInventory().getItem(i).copy();
+        }
         for (int i = 0; i < Math.abs(amount); i++) {
             boolean next = amount > 0;
             if (column >= 0) rotateColumn(client, column, next);
@@ -179,6 +200,7 @@ public class HotbarCyclerClient implements ClientModInitializer {
             }
         }
         long time = now();
+        slide.start(column,c.locked,amount,time);
         lastSwap = time; turns = amount; swapColumn = column;
         for (HudPart part : HudPart.values())
             state[part.ordinal()].afterSwap(time, c.duration, c.autoHide && part == HudPart.INVENTORY
