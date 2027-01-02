@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.example.hotbarcycler"
-version = "1.8.0-beta.4+mc${minecraft_version}"
+version = "1.8.0+mc${minecraft_version}"
 base.archivesName = 'hotbarcycler'
 
 repositories {
