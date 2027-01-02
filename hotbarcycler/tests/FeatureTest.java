@@ -9,7 +9,27 @@ public class FeatureTest {
         assert c.columnMode == Mode.TOGGLE && c.columnAnchor == Anchor.DEFAULT;
         assert c.gap == 2 && !c.controller && c.locked == 0;
         assert c.columnItems == 100 && c.inventoryItems == 100 && c.rowFill == 100;
-        assert !c.autoHide && !c.defaultStyle && c.custom == null;
+        assert !c.autoHide && !c.framed(COLUMN) && c.custom == null;
+        var gson = new com.google.gson.Gson();
+        for (boolean old : new boolean[]{false, true}) {
+            var migrated = gson.fromJson("{\"defaultStyle\":" + old + "}", HotbarCyclerConfig.class);
+            migrated.migrateStyles();
+            for (HudPart part : values()) assert migrated.framed(part) == old;
+            assert !gson.toJson(migrated).contains("defaultStyle");
+        }
+        for (int mask = 0; mask < 8; mask++) {
+            var styles = new HotbarCyclerConfig();
+            for (HudPart part : values()) styles.setFramed(part, (mask & (1 << part.ordinal())) != 0);
+            var restored = styles.copy();
+            restored.migrateStyles();
+            for (HudPart part : values()) {
+                assert restored.framed(part) == ((mask & (1 << part.ordinal())) != 0);
+                var changed = restored.copy();
+                changed.setFramed(part, !restored.framed(part));
+                for (HudPart other : values())
+                    assert (changed.framed(other) != restored.framed(other)) == (other == part);
+            }
+        }
         assert Pad.modifier(c) == Pad.LS && Pad.wheel(c) == Pad.RS;
         var keys = java.nio.ByteBuffer.allocate(15);
         int[] expected = {Pad.A, Pad.B, Pad.X, Pad.Y, Pad.LB, Pad.RB, Pad.BACK, Pad.START,
@@ -111,7 +131,7 @@ public class FeatureTest {
         c.horizontalRow = true;
         Box free = ROW.box(c, 427, 240);
         for (boolean styled : new boolean[]{true,false}) {
-            c.defaultStyle = styled;
+            c.setFramed(ROW, styled);
             for (int width : new int[]{320,427,640,853}) for (int gap : new int[]{0,3,20,62}) {
                 c.dockGap = gap;
                 c.rowDock = Dock.LEFT;
