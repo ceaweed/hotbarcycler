@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "hotbarcycler",
-  "version": "1.8.0-beta.4+mc26.4.1",
+  "version": "1.8.0+mc26.4.1",
   "name": "Hotbar Cycler",
   "description": "Rotate inventory rows or columns and customize the in-game inventory previews.",
   "license": "MIT",
