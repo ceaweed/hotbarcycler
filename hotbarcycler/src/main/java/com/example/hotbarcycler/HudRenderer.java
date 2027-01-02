@@ -14,6 +14,7 @@ public final class HudRenderer {
     private static final net.minecraft.resources.Identifier SLOT =
             net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft", "textures/gui/container/inventory.png");
 
+    // Sample the first standard 18x18 slot directly from the active resource pack.
     private static void texture(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         var m = g.pose();
         m.pushMatrix();
@@ -31,6 +32,22 @@ public final class HudRenderer {
         g.fill(x, y + h - 1, x + w, y + h, color);
         g.fill(x, y, x + 1, y + h, color);
         g.fill(x + w - 1, y, x + w, y + h, color);
+    }
+
+    private static boolean moving(HotbarCyclerConfig c, int col) {
+        return HotbarCyclerClient.swapColumn < 0 ? !c.locked(col) : HotbarCyclerClient.swapColumn == col;
+    }
+
+    private static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean round, int color) {
+        if (!round || w < 6 || h < 6) {
+            g.fill(x,y,x+w,y+h,color);
+            return;
+        }
+        g.fill(x+2,y,x+w-2,y+1,color);
+        g.fill(x+1,y+1,x+w-1,y+2,color);
+        g.fill(x,y+2,x+w,y+h-2,color);
+        g.fill(x+1,y+h-2,x+w-1,y+h-1,color);
+        g.fill(x+2,y+h-1,x+w-2,y+h,color);
     }
 
     private static int dark(int alpha) {
@@ -86,12 +103,14 @@ public final class HudRenderer {
         var matrices = g.pose();
         matrices.pushMatrix();
         try {
-            float pulse = !editing && c.animate ? HotbarCyclerClient.motion(part) : 0;
+            float pulse = !editing && c.animate && HotbarCyclerClient.lastSwap != 0
+                    ? Visuals.remaining(HotbarCyclerClient.now() - HotbarCyclerClient.lastSwap, c.slideMs) : 0;
+            var icons = new java.util.ArrayList<Icon>();
             float fade = !editing && c.fade && c.mode(part) == HotbarCyclerConfig.Mode.TIMED
                     ? HotbarCyclerClient.opacity(part) : 1;
             float border = fade * (part == COLUMN ? c.columnBorder : part == ROW ? c.rowBorder : c.inventoryBorder) / 100f;
             int accent = c.color();
-            int top = Math.max(0, box.y() - Math.round(3 * pulse));
+            int top = box.y();
             matrices.translate(box.x(), top);
             matrices.scale(box.sx(), box.sy());
             int w = part.slotWidth(c), h = part.slotHeight(c);
@@ -101,7 +120,7 @@ public final class HudRenderer {
                     int y = c.horizontalRow ? 0 : i * (h + 2);
                     boolean active = (c.horizontalRow ? i : 3 - i) == HotbarCyclerClient.getCurrentPage();
                     int ink = active ? 0xDD000000 | (c.accent == 0 ? 0xFFFFFF : accent) : 0x77FFFFFF;
-                    if (active) g.fill(x, y, x + w, y + h, alpha(ink, fade * c.rowFill / 100f));
+                    if (active) panel(g, x, y, w, h, c.rounded, alpha(ink, fade * c.rowFill / 100f));
                     outline(g, x, y, w, h, alpha(ink, border));
                 }
                 return;
@@ -113,9 +132,11 @@ public final class HudRenderer {
                 for (int i = 0; i < 3; i++) {
                     int x = c.verticalColumn ? 0 : i * (w + 2);
                     int y = c.verticalColumn ? i * (h + 2) : 0;
-                    slot(g, mc, box, top, c.columnItems, false, i == 0 ? a : i == 1 ? b : d, x, y, w, h,
+                    float slide = moving(c, selected) ? pulse * HotbarCyclerClient.turns : 0;
+                    slot(icons, c, g, c.verticalColumn ? 0 : slide*(w+2), c.verticalColumn ? slide*(h+2) : 0, c.columnItems, false, i == 0 ? a : i == 1 ? b : d, x, y, w, h,
                             alpha(dark(c.columnPreviewAlpha), fade), alpha(i == 2 && !d.isEmpty() ? 0xAAFFFFFF : 0x55FFFFFF, border), false, accent, border);
                 }
+                renderIcons(g, mc, c, box, icons, editing, fade, part);
                 return;
             }
             int bg = alpha(dark(c.inventoryOverlayAlpha), fade);
@@ -123,10 +144,10 @@ public final class HudRenderer {
             int bottom = 6 + 3 * h + 2 * c.gap;
             int width = part.baseWidth(c), height = part.baseHeight(c);
             if (c.vanillaStyle) {
-                g.fill(0, 0, width, height, alpha(0xFFC6C6C6, fade));
-                outline(g, 0, 0, width, height, alpha(0xFF151515, border));
+                panel(g, 0, 0, width, height, c.rounded, alpha(0xFFC6C6C6, fade));
+                if (!c.rounded) outline(g, 0, 0, width, height, alpha(0xFF151515, border));
                 bg = alpha(0xFF8B8B8B, fade);
-            } else if (bg >>> 24 != 0) g.fill(0, 0, width, height, bg);
+            } else if (bg >>> 24 != 0) panel(g, 0, 0, width, height, c.rounded, bg);
             if (padding >= 2) {
                 int y = bottom + padding / 2;
                 g.fill(6, y, width - 6, y + 1, alpha(0x66FFFFFF, border));
@@ -141,7 +162,10 @@ public final class HudRenderer {
                     int x = 6 + col * (w + c.gap);
                     boolean marked = (c.highlightColumn && col == selected) || (!bar && next == row + 1 && !c.locked(col));
                     int edge = marked ? 0xDD000000 | accent : bar ? 0x88FFFFFF : 0x55FFFFFF;
-                    slot(g, mc, box, top, c.inventoryItems, c.textureSlots, stack(mc, index), x, y, w, h, bg, alpha(edge, border),
+                    int from = Math.floorMod(row + HotbarCyclerClient.turns, 4);
+                    int sourceY = from == 3 ? bottom + padding : 6 + from * (h + c.gap);
+                    float delta = moving(c, col) ? (sourceY - y) * pulse : 0;
+                    slot(icons, c, g, 0, delta, c.inventoryItems, c.textureSlots, stack(mc, index), x, y, w, h, bg, alpha(edge, border),
                             bar && col == selected, accent, border);
                     if (bar && c.locked(col)) g.fill(x + 2, y + 2, x + 6, y + 5, alpha(0xFFFFDC73, fade));
                 }
@@ -156,50 +180,57 @@ public final class HudRenderer {
                         case 3 -> EquipmentSlot.FEET;
                         default -> EquipmentSlot.OFFHAND;
                     });
-                    slot(g, mc, box, top, c.inventoryItems, c.textureSlots, item, width - w - 6, 6 + i * cell, w, cell - 1, bg, alpha(0x99FFFFFF, border), false, accent, border);
+                    slot(icons, c, g, 0, 0, c.inventoryItems, c.textureSlots, item, width - w - 6, 6 + i * cell, w, cell - 1, bg, alpha(0x99FFFFFF, border), false, accent, border);
                 }
             }
+            renderIcons(g, mc, c, box, icons, editing, fade, part);
             if (c.totals) details(g, mc, c, selected, bottom + padding + h + 4);
         } finally {
             matrices.popMatrix();
         }
     }
 
-    private static void slot(GuiGraphicsExtractor g, Minecraft mc, Box box, int top, int coverage, boolean textured,
-                             ItemStack item, int x, int y,
+    private record Icon(ItemStack item, float x, float y, int w, int h, int opacity) {}
+
+    private static void slot(java.util.List<Icon> icons, HotbarCyclerConfig c, GuiGraphicsExtractor g,
+                             float dx, float dy, int opacity, boolean textured, ItemStack item, int x, int y,
                              int w, int h, int bg, int edge, boolean selected, int accent, float border) {
-        if (bg >>> 24 != 0) g.fill(x, y, x + w, y + h, bg);
-        if (textured) texture(g, x, y, w, h);
-        if (selected) g.fill(x, y, x + w, y + h, alpha(0x33000000 | accent, border));
-        outline(g, x, y, w, h, selected ? alpha(0xBB000000 | accent, border) : edge);
-        if (!item.isEmpty() && coverage > 0) {
-            // Compensate for rectangular slots so icons and counts stay square.
-            float size = Math.min(box.sx(), box.sy()) * Math.min(1, Math.min(w, h) / 16f);
-            var m = g.pose();
-            m.pushMatrix();
-            try {
-                m.translate(x + w / 2f, y + h / 2f);
-                m.scale(size / box.sx(), size / box.sy());
-                if (coverage >= 100) {
-                    g.fakeItem(item, -8, -8);
-                } else {
-                    // Screen-door transparency works with both immediate and deferred item renderers.
-                    // Draw counts once, outside the mask, so small numbers remain legible.
-                    int bands = Math.max(1, Math.min(3, Math.round(coverage / 25f)));
-                    int left = -8, start = -8, span = 16;
-                    for (int line = 0; line < span; line += 4) {
-                        g.enableScissor(left, start + line, left + span, start + Math.min(span, line + bands));
-                        try {
-                            g.fakeItem(item, -8, -8);
-                        } finally {
-                            g.disableScissor();
-                        }
+        if (bg >>> 24 != 0) panel(g,x,y,w,h,c.rounded,bg);
+        if (textured) texture(g,x,y,w,h);
+        if (selected) panel(g,x,y,w,h,c.rounded,alpha(0x33000000 | accent, border));
+        outline(g,x,y,w,h,selected ? alpha(0xBB000000 | accent,border) : edge);
+        if (!item.isEmpty() && opacity > 0) icons.add(new Icon(item,x+dx,y+dy,w,h,opacity));
+    }
+
+    private static void renderIcons(GuiGraphicsExtractor g, Minecraft mc, HotbarCyclerConfig c, Box box,
+                                    java.util.List<Icon> icons, boolean editing, float fade, HudPart part) {
+        var m = g.pose();
+        int mx = g.mouseX(), my = g.mouseY();
+        float localX = (mx-box.x())/box.sx(), localY = (my-box.y())/box.sy();
+        ItemStack hover = ItemStack.EMPTY;
+        g.enableScissor(0,0,part.baseWidth(c),part.baseHeight(c));
+        try {
+            for (Icon icon : icons) {
+                int opacity = Math.round(icon.opacity * fade);
+                if (opacity <= 0) continue;
+                if (editing && c.itemNames && localX >= icon.x && localX < icon.x + icon.w
+                        && localY >= icon.y && localY < icon.y + icon.h) hover = icon.item;
+                float size = Math.min(box.sx(),box.sy()) * Math.min(1,Math.min(icon.w,icon.h)/16f);
+                m.pushMatrix();
+                try {
+                    m.translate(icon.x + icon.w/2f, icon.y + icon.h/2f);
+                    m.scale(size/box.sx(), size/box.sy());
+                    IconAlpha.CURRENT.set(Visuals.tint(opacity));
+                    try { g.fakeItem(icon.item,-8,-8); }
+                    finally { IconAlpha.CURRENT.remove(); }
+                    if (fade > .25f) g.itemDecorations(mc.font,icon.item,-8,-8);
+                    if (c.wearWarning) {
+                        int warn = Visuals.warning(icon.item.getMaxDamage(),icon.item.getDamageValue(),c.warningPercent);
+                        if (warn != 0) g.fill(3,-8,8,-5,alpha(warn,fade));
                     }
-                }
-                g.itemDecorations(mc.font, item, -8, -8);
-            } finally {
-                m.popMatrix();
+                } finally { m.popMatrix(); }
             }
-        }
+        } finally { g.disableScissor(); }
+        if (!hover.isEmpty()) g.setTooltipForNextFrame(hover.getHoverName(),mx,my);
     }
 }

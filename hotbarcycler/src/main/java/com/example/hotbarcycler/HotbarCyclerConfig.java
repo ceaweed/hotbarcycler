@@ -67,6 +67,7 @@ public class HotbarCyclerConfig {
     public float columnScaleY, rowScaleY, inventoryScaleY;
     public float columnScale = 1f, rowScale = 1f, inventoryScale = 1f;
 
+    // Keep old visibility fields so existing config files still load.
     public enum Mode { TOGGLE, ALWAYS, HOLD, TIMED, OFF }
     public enum Anchor { DEFAULT, TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, CENTER, HOTBAR }
     public Mode columnMode = Mode.TOGGLE, rowMode = Mode.TOGGLE, inventoryMode = Mode.TOGGLE;
@@ -74,6 +75,25 @@ public class HotbarCyclerConfig {
     public boolean showInventoryOnJoin, verticalColumn, horizontalRow, snap, guides;
     public boolean skipEmptyRows, skipEmptySlots, clickSound, animate, fade;
     public boolean highlightColumn, highlightNext, equipment, totals, vanillaStyle;
+    public boolean hideCombat, hideSwimming, hideRiding, rounded, safeZone;
+    public boolean itemNames = true, wearWarning = true;
+    public int slideMs = 180, warningPercent = 20;
+    public Style customStyle;
+    public record Style(boolean round, boolean gray, boolean textured, int columnBg, int inventoryBg,
+                        int columnEdge, int rowEdge, int inventoryEdge, int columnAlpha, int inventoryAlpha,
+                        int fill, int accent) {
+        public void restore(HotbarCyclerConfig c) {
+            c.rounded = round; c.vanillaStyle = gray; c.textureSlots = textured;
+            c.columnPreviewAlpha = columnBg; c.inventoryOverlayAlpha = inventoryBg;
+            c.columnBorder = columnEdge; c.rowBorder = rowEdge; c.inventoryBorder = inventoryEdge;
+            c.columnItems = columnAlpha; c.inventoryItems = inventoryAlpha;
+            c.rowFill = fill; c.accent = accent;
+        }
+    }
+    public Style style() {
+        return new Style(rounded, vanillaStyle, textureSlots, columnPreviewAlpha, inventoryOverlayAlpha,
+                columnBorder, rowBorder, inventoryBorder, columnItems, inventoryItems, rowFill, accent);
+    }
     public boolean autoHide, textureSlots, padPreviews;
     public int columnItems = 100, inventoryItems = 100, rowFill = 100, modifierButton, wheelButton;
     public Layout custom;

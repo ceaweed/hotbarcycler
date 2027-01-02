@@ -98,6 +98,26 @@ public class FeatureTest {
                 assert panel.x() + panel.w() <= 320 && panel.y() + panel.h() <= 240;
             }
         }
+        assert Visuals.tint(100) == -1 && Visuals.tint(0) == 0 && Visuals.tint(50) == 0x80808080;
+        assert Visuals.remaining(0, 200) == 1 && Visuals.remaining(100, 200) == .5f && Visuals.remaining(250, 200) == 0;
+        assert Visuals.warning(0,0,20) == 0 && Visuals.warning(100,79,20) == 0;
+        assert Visuals.warning(100,80,20) == 0xFFFFBA32 && Visuals.warning(100,91,20) == 0xFFFF4545;
+        assert !Visuals.hide(c,3,true,true);
+        c.hideCombat = true;
+        assert Visuals.hide(c,99,false,false) && !Visuals.hide(c,100,false,false);
+        c.hideSwimming = c.hideRiding = true;
+        assert Visuals.hide(c,-1,true,false) && Visuals.hide(c,-1,false,true);
+        c.custom = c.layout(); c.customStyle = c.style();
+        var copy = c.copy();
+        for (int id=0;id<8;id++) for (int w : new int[]{320,427,800}) {
+            Visuals.preset(copy,id,w,240);
+            for (HudPart part : values()) {
+                Box b = part.box(copy,w,240);
+                assert b.x()>=0 && b.y()>=0 && b.x()+b.w()<=w && b.y()+b.h()<=240;
+            }
+        }
+        copy.custom.restore(copy); copy.customStyle.restore(copy);
+        assert c.layout().equals(copy.layout()) && c.style().equals(copy.style());
         System.out.println("Feature checks passed");
     }
 }
