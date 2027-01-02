@@ -58,16 +58,15 @@ public class HotbarCyclerConfigScreen extends Screen {
     @Override protected void init() {
         start = null;
         int cx = width / 2;
+        gearStart=null;
+        if (options || !draft.equipment) gear=null;
         if (options) {
             settings(cx);
             return;
         }
         barY = bottom ? height - 70 : 4;
         int x = cx - 153, y = barY;
-        picker = button(selected.label, x, y, 62, () -> {
-            HudPart[] parts = HudPart.values();
-            select(parts[(selected.ordinal() + 1) % parts.length]);
-        });
+        picker = button(gear==null ? selected.label : gear.label, x, y, 62, () -> cyclePart(1));
         button("Menu", x + 64, y, 48, () -> home());
         button("Reset", x + 114, y, 37, () -> { remember(); resetPlacement(); });
         button("Undo", x + 153, y, 31, () -> history(false));
@@ -100,12 +99,14 @@ public class HotbarCyclerConfigScreen extends Screen {
 
     private void select(HudPart part) {
         if (selected != part) { group = 0; page = 0; }
+        gear=null;
         selected = part;
         refreshStack();
         picker.setMessage(Component.literal(part.label));
     }
 
     private void resetPlacement() {
+        if (gear != null) { gear.set(draft,null); return; }
         if (selected == HudPart.ROW) draft.rowDock = HotbarCyclerConfig.Dock.FREE;
         selected.anchor(draft, HotbarCyclerConfig.Anchor.DEFAULT);
         Box b = selected.box(new HotbarCyclerConfig(), width, height);
@@ -113,6 +114,37 @@ public class HotbarCyclerConfigScreen extends Screen {
         if (!options) refreshStack();
     }
 
+
+    private Gear gear;
+    private Box gearStart;
+
+
+    private void cyclePart(int step) {
+        int index = gear == null ? selected.ordinal() : 3 + gear.ordinal();
+        int next = Math.floorMod(index+step,draft.equipment ? 5 : 3);
+        if (next < 3) select(HudPart.values()[next]);
+        else pickGear(Gear.values()[next-3]);
+    }
+
+    private void pickGear(Gear item) {
+        select(HudPart.INVENTORY);
+        gear = item;
+        picker.setMessage(Component.literal(item.label));
+    }
+
+    private Gear gearAt(double x,double y) {
+        if (draft.equipment) for (Gear item : Gear.values()) {
+            Box b=item.box(draft,width,height);
+            if (x>=b.x() && x<b.x()+b.w() && y>=b.y() && y<b.y()+b.h()) return item;
+        }
+        return null;
+    }
+
+    private void dragGear(double x,double y) {
+        if (gearStart==null || (pressX==x && pressY==y && gear.position(draft)==null)) return;
+        gear.place(draft,width,height,gearStart.x()+(int)Math.round(x-pressX),
+                gearStart.y()+(int)Math.round(y-pressY),gearStart.sx());
+    }
 
     private int group = -1, page, focusRow;
     private String heading, hint, detail;
@@ -144,11 +176,11 @@ public class HotbarCyclerConfigScreen extends Screen {
     private String[] tabs() {
         return switch (group) {
             case 0 -> selected == HudPart.INVENTORY
-                    ? new String[]{"Show", "Size", "Details", "Colors", "Style", "Anchor"}
+                    ? new String[]{"Show", "Size", "Info", "Color", "Gear", "Style", "Place"}
                     : new String[]{"Show", "Size", "Style", "Position"};
 
             case 2 -> new String[]{"Behavior", "Lock slots"};
-            default -> new String[]{"Appearance", "Auto-hide", "Guides", "Motion"};
+            default -> new String[]{"Styles", "Details", "Hide", "Guides", "Motion", "Timing"};
         };
     }
 
@@ -174,7 +206,7 @@ public class HotbarCyclerConfigScreen extends Screen {
             entry(cx,cy,element(p) + "   /   " + mode, () -> { selected = p; open(0,0); });
         }
         entry(cx,cy,"Arrange HUD", this::arrange);
-        entry(cx,cy,"HUD effects", () -> open(1,0));
+        entry(cx,cy,"HUD styles & effects", () -> open(1,0));
         entry(cx,cy,"Cycling", () -> open(2,0));
         entry(cx,cy,"Cancel", this::onClose);
         entry(cx,cy,"Save", this::save);
@@ -237,8 +269,11 @@ public class HotbarCyclerConfigScreen extends Screen {
             button(names[n], cx - 150 + n * step, cy - 100, step - 2, () -> open(group, tab));
         }
         var c = draft;
-        if (group == 0 && page != pages() - 1) previewOptions(c);
-        if (group == 0 && page == pages() - 1) {
+        if (group == 0 && c.vanillaOnly) {
+            describe("Vanilla hides all previews", "Turn previews on to edit their settings.", "Your previous settings are still saved.");
+            action("Turn previews on", () -> { c.vanillaOnly = false; rebuild(); });
+        } else if (group == 0 && page != pages() - 1) previewOptions(c);
+        if (group == 0 && !c.vanillaOnly && page == pages() - 1) {
             describe("Position and alignment", "Anchors keep the same offset after resizing.",
                     "Use Arrange HUD to move this preview.");
             if (selected == HudPart.ROW) {
@@ -256,18 +291,34 @@ public class HotbarCyclerConfigScreen extends Screen {
             action("Reset position and size", () -> { resetPlacement(); rebuild(); });
         }
         if (group == 1 && page == 0) {
-            describe("All previews", "Hover over icons in the editor for names.", "Worn tools get an amber or red marker.");
+            var theme = c.theme();
+            var all = HotbarCyclerConfig.Theme.values();
+            describe("HUD styles", theme == null ? "Each preview has its own style." : theme.hint,
+                    "Presets dock the row on the left. Save to apply.");
+            row("Preset: " + (theme == null ? "Custom" : theme.label),
+                    () -> c.applyTheme(all[theme == null ? all.length-1 : Math.floorMod(theme.ordinal()-1,all.length)]),
+                    () -> c.applyTheme(all[theme == null ? 0 : (theme.ordinal()+1)%all.length]));
+            if (!c.vanillaOnly) {
+                choice("Hotbar", c.hotbar.ordinal(), new String[]{"Vanilla","Default","Dark Mode"},
+                        n -> c.hotbar = HotbarCyclerConfig.Bar.values()[n]);
+                choice("Row position", c.rowDock.ordinal(), new String[]{"Free","Left","Right"},
+                        n -> c.rowDock = HotbarCyclerConfig.Dock.values()[n]);
+                if (c.docked()) number("Gap from hotbar", c.dockGap, 0, 64, 1, " px", n -> c.dockGap = n);
+            }
+        }
+        if (group == 1 && page == 1) {
+            describe("Item details", "Hover over items in the editor for names.", "Worn tools get an amber or red marker.");
             flag("Item names", c.itemNames, () -> c.itemNames = !c.itemNames);
             flag("Durability warnings", c.wearWarning, () -> c.wearWarning = !c.wearWarning);
             number("Warn below", c.warningPercent, 5, 50, 5, "%", n -> c.warningPercent = n);
         }
-        if (group == 1 && page == 1) {
+        if (group == 1 && page == 2) {
             describe("Hide previews temporarily", "Combat hides previews for five seconds.", "Your visibility settings stay unchanged.");
             flag("In combat", c.hideCombat, () -> c.hideCombat = !c.hideCombat);
             flag("While swimming", c.hideSwimming, () -> c.hideSwimming = !c.hideSwimming);
             flag("While riding", c.hideRiding, () -> c.hideRiding = !c.hideRiding);
         }
-        if (group == 1 && page == 2) {
+        if (group == 1 && page == 3) {
             describe("Layout editor", "Orange marks the usual hotbar and stats area.", "Guides help you line up previews as you drag.");
             flag("Show safe zone", c.safeZone, () -> c.safeZone = !c.safeZone);
             flag("Show guides", c.guides, () -> c.guides = !c.guides);
@@ -282,12 +333,18 @@ public class HotbarCyclerConfigScreen extends Screen {
             flag("Skip empty rows", c.skipEmptyRows, () -> c.skipEmptyRows = !c.skipEmptyRows);
             flag("Skip empty slots", c.skipEmptySlots, () -> c.skipEmptySlots = !c.skipEmptySlots);
         }
-        if (group == 1 && page == 3) {
-            describe("Motion", "Shorter times make swaps look faster.",
+        if (group == 1 && page == 4) {
+            describe("Slide animations", "Turn each animation on or off separately.",
+                    "Change slide speed under Timing.");
+            flag("Minecraft hotbar", c.slideHotbar, () -> c.slideHotbar = !c.slideHotbar);
+            flag("Row indicator", c.slideRow, () -> c.slideRow = !c.slideRow);
+            flag("Column preview", c.slideColumn, () -> c.slideColumn = !c.slideColumn);
+            flag("Inventory overlay", c.slideInventory, () -> c.slideInventory = !c.slideInventory);
+        }
+        if (group == 1 && page == 5) {
+            describe("Animation timing", "Shorter times make slides faster.",
                     "Fade works with After cycling.");
             flag("Fade timed previews", c.fade, () -> c.fade = !c.fade);
-
-            flag("Slide items", c.animate, () -> c.animate = !c.animate);
             number("Slide duration", c.slideMs, 75, 500, 25, " ms", n -> c.slideMs = n);
         }
         if (group == 2 && page == 1) {
@@ -313,9 +370,11 @@ public class HotbarCyclerConfigScreen extends Screen {
         if (page == pages() - 2) {
             boolean framed = c.framed(selected);
             describe(selected.label + " style", "Only this preview changes.",
+                    c.style(selected) == HotbarCyclerConfig.Style.DARK ? "Charcoal edges and black slots." :
+                    c.style(selected) == HotbarCyclerConfig.Style.SILVER ? "Silver edges and dark recessed slots." :
                     framed ? "Uses the hotbar frame from your resource pack." : "Use opacity to adjust what stays visible.");
-            choice("Style", framed ? 1 : 0, new String[]{"Transparent", "Default"},
-                    n -> c.setFramed(selected, n == 1));
+            choice("Style", c.style(selected).ordinal(), new String[]{"Transparent", "Better Vanilla", "Default", "Dark Mode"},
+                    n -> c.setStyle(selected, HotbarCyclerConfig.Style.values()[n]));
             if (!row && !framed) number("Background", Math.round((col ? c.columnPreviewAlpha : c.inventoryOverlayAlpha) * 100 / 255f), 0, 100, 5, "%", n -> {
                 int alpha = Math.round(n * 255 / 100f);
                 if (col) c.columnPreviewAlpha = alpha; else c.inventoryOverlayAlpha = alpha;
@@ -376,8 +435,15 @@ public class HotbarCyclerConfigScreen extends Screen {
                     "Item details use the selected hotbar stack.");
             flag("Highlight column", c.highlightColumn, () -> c.highlightColumn = !c.highlightColumn);
             flag("Highlight next row", c.highlightNext, () -> c.highlightNext = !c.highlightNext);
-            flag("Armor and offhand", c.equipment, () -> c.equipment = !c.equipment);
+
             flag("Item count and durability", c.totals, () -> c.totals = !c.totals);
+        } else if (page == 4) {
+            describe("Equipment slots", "Drag armor or offhand in Arrange HUD.", "Attached slots move with your inventory.");
+            flag("Show equipment", c.equipment, () -> c.equipment = !c.equipment);
+            if (c.equipment) for (Gear item : Gear.values()) {
+                choice(item.label, item.position(c)==null ? 0 : 1, new String[]{"Attached","Free"},
+                        n -> { if (n==0) item.set(c,null); else item.detach(c); });
+            }
         } else {
             describe("Inventory highlights", "Choose the highlight color and slot spacing.",
                     "Use Style to change the inventory frame.");
@@ -390,7 +456,7 @@ public class HotbarCyclerConfigScreen extends Screen {
 
     public void controllerTick(boolean focused) {
         Pad.poll(focused && (draft.controller || HotbarCyclerConfig.get().controller));
-        if (!Pad.connected() || start != null) return;
+        if (!Pad.connected() || gearStart!=null || start != null) return;
         if (Pad.pressed(Pad.B)) { onClose(); return; }
         if (options) {
             if (Pad.pressed(Pad.START)) { save(); return; }
@@ -412,8 +478,8 @@ public class HotbarCyclerConfigScreen extends Screen {
         if (Pad.pressed(Pad.A)) { toggleStack(); return; }
         if (Pad.pressed(Pad.X)) { home(); return; }
         if (Pad.pressed(Pad.Y)) { history(Pad.down(Pad.BACK)); return; }
-        if (Pad.pressed(Pad.LB)) select(HudPart.values()[(selected.ordinal() + 2) % 3]);
-        if (Pad.pressed(Pad.RB)) select(HudPart.values()[(selected.ordinal() + 1) % 3]);
+        if (Pad.pressed(Pad.LB)) cyclePart(-1);
+        if (Pad.pressed(Pad.RB)) cyclePart(1);
         if (Pad.repeating(Pad.UP)) move(0, -1);
         if (Pad.repeating(Pad.DOWN)) move(0, 1);
         if (Pad.repeating(Pad.LEFT)) move(-1, 0);
@@ -445,7 +511,7 @@ public class HotbarCyclerConfigScreen extends Screen {
             text(g, padHints() ? "D-pad: move    Bottom button: open    Start: save" : "Save applies all changes. Cancel discards them.", cx, cy+104, 0xFFDBE8F5);
             return;
         }
-        text(g, group == 0 ? element(selected) : (group == 2 ? "Cycling" : "HUD effects"), cx, cy - 114, 0xFFFFFFFF);
+        text(g, group == 0 ? element(selected) : (group == 2 ? "Cycling" : "HUD styles & effects"), cx, cy - 114, 0xFFFFFFFF);
         int step = 300 / pages(), start = cx - 150 + page * step;
         g.fill(start, cy - 79, start + step - 2, cy - 77, 0xFFFFDC73);
         text(g, heading, cx, cy - 72, 0xFFFFDC73);
@@ -480,12 +546,22 @@ public class HotbarCyclerConfigScreen extends Screen {
     private void move(int dx, int dy) {
         remember();
         Box b = box(selected);
+        if (gear!=null) {
+            b=gear.box(draft,width,height);
+            gear.place(draft,width,height,b.x()+dx,b.y()+dy,b.sx());
+            return;
+        }
         selected.place(draft, width, height, b.x() + dx, b.y() + dy, b.sx(), b.sy());
     }
 
     private void zoom(int direction) {
         remember();
         Box b = box(selected);
+        if (gear!=null) {
+            b=gear.box(draft,width,height);
+            gear.place(draft,width,height,b.x(),b.y(),b.sx()+direction*.05f);
+            return;
+        }
         selected.zoom(draft, width, height, b, 1 + direction * .05 / Math.max(b.sx(), b.sy()));
     }
 
@@ -503,6 +579,14 @@ public class HotbarCyclerConfigScreen extends Screen {
         double x = click.x(), y = click.y();
         int button = click.button();
         if (!options && button == 0 && !overBar(x, y)) {
+            Gear item=gearAt(x,y);
+            if (item!=null) {
+                remember();
+                pickGear(item);
+                gearStart=gear.box(draft,width,height);
+                pressX=x; pressY=y;
+                return true;
+            }
             HudPart p = hit(x, y);
             if (p != null) {
                 remember();
@@ -520,6 +604,7 @@ public class HotbarCyclerConfigScreen extends Screen {
     @Override public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent click, double dx, double dy) {
         double x = click.x(), y = click.y();
         int button = click.button();
+        if (gearStart!=null && button==0) { dragGear(x,y); return true; }
         if (start == null || button != 0) return super.mouseDragged(click, dx, dy);
         double mx = x - pressX, my = y - pressY;
         selected.drag(draft, width, height, start, handle, mx, my);
@@ -529,12 +614,15 @@ public class HotbarCyclerConfigScreen extends Screen {
     @Override public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent click) {
         double x = click.x(), y = click.y();
         int button = click.button();
+        if (gearStart!=null && button==0) { dragGear(x,y); gearStart=null; return true; }
         if (start != null && button == 0) { start = null; return true; }
         return super.mouseReleased(click);
     }
 
     @Override public boolean mouseScrolled(double x, double y, double horizontal, double amount) {
-        if (options || start != null || amount == 0 || overBar(x, y)) return false;
+        if (options || gearStart!=null || start != null || amount == 0 || overBar(x, y)) return false;
+        Gear item=gearAt(x,y);
+        if (item!=null) { pickGear(item); zoom(amount>0?1:-1); return true; }
         HudPart p = hit(x, y);
         if (p == null) return false;
         select(p);
@@ -569,11 +657,18 @@ public class HotbarCyclerConfigScreen extends Screen {
                     ? box(selected).handle(mx, my) : null;
             for (HudPart p : HudPart.values()) if (p != selected) drawPart(g, p, !overBar(mx, my) && hit(mx, my) == p ? 0xFF61F7EA : 0x998CCBFF);
             drawPart(g, selected, 0xFFFFDC73);
-            if (start == null) {
+            if (draft.equipment) for (Gear item : Gear.values()) {
+                Box b=item.box(draft,width,height);
+                if (item.position(draft)!=null) HudRenderer.drawGear(g,minecraft,draft,item,b,true,mx,my);
+                boolean active=gear==item;
+                HudRenderer.outline(g,b.x()-1,b.y()-1,b.w()+2,b.h()+2,active ? 0xFFFFDC73 : 0xFF61F7EA);
+                if (active || gearAt(mx,my)==item) text(g,item.label,b.x()+b.w()/2,Math.max(0,b.y()-11),0xFFFFFFFF);
+            }
+            if (start == null && gearStart==null) {
                 g.fill(cx - 156, barY - 3, cx + 156, barY + 67, 0xEB11151D);
-                text(g, Math.round(Math.max(box(selected).sx(), box(selected).sy()) * 100) + "%", cx + 34, barY + 28, 0xFFFFDC73);
+                text(g, Math.round((gear==null ? Math.max(box(selected).sx(), box(selected).sy()) : gear.box(draft,width,height).sx()) * 100) + "%", cx + 34, barY + 28, 0xFFFFDC73);
                 boolean grid = selected == HudPart.INVENTORY;
-                String hint = grid ? (padHints() ? padHint() : "Center: move   Edge: stretch   Corner: scale")
+                String hint = gear!=null ? "Drag to move   Reset to reattach" : grid ? (padHints() ? padHint() : "Center: move   Edge: stretch   Corner: scale")
                         : selected == HudPart.ROW && draft.docked() ? "Horizontal releases the snap"
                         : padHints() ? "Bottom face button: switch stack" : "Drag to move or resize";
                 text(g, hint, grid ? cx : cx + 56, barY + 50, 0xFFFFFFFF);
@@ -593,7 +688,7 @@ public class HotbarCyclerConfigScreen extends Screen {
         HudRenderer.draw(g, minecraft, draft, p, b, true, pointerX, pointerY);
         int right = b.x() + b.w(), base = b.y() + b.h();
         HudRenderer.outline(g, b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, color);
-        if (p != selected) return;
+        if (p != selected || gear!=null) return;
         int x = b.x(), y = b.y();
         int midX = x + b.w() / 2, midY = y + b.h() / 2;
         int hot = 0xFF61F7EA;
