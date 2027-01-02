@@ -75,7 +75,7 @@ public enum HudPart {
         return switch (this) {
             case COLUMN -> c.verticalColumn ? w : 3 * w + 4;
             case ROW -> c.horizontal() ? 4 * w + 6 : w;
-            case INVENTORY -> 12 + Math.max(0, columns(c) - 1) * c.gap + columns(c) * w + (c.equipment ? w + 6 : 0);
+            case INVENTORY -> 12 + Math.max(0, columns(c) - 1) * c.gap + columns(c) * w + (c.attachedGear() ? w + 6 : 0);
         };
     }
 
