@@ -33,13 +33,17 @@ public class HotbarCyclerClient implements ClientModInitializer {
     public static int getCurrentPage() { return currentPage; }
     public static boolean wheelOpen() { return wheelOpen; }
     public static int wheelTarget() { return wheelTarget; }
-    static long now() { return System.nanoTime() / 1_000_000L; }
+    public static long now() { return System.nanoTime() / 1_000_000L; }
     private static boolean visible(HudPart p) {
         return !hidden && state[p.ordinal()].visible(HotbarCyclerConfig.get().mode(p), now());
     }
     public static boolean isColumnPreviewVisible() { return visible(HudPart.COLUMN); }
     public static boolean isRowIndicatorVisible() { return visible(HudPart.ROW); }
     public static boolean isInventoryOverlayVisible() { return visible(HudPart.INVENTORY); }
+    public static final Slide slide = new Slide();
+    private static final net.minecraft.item.ItemStack[] outgoing = new net.minecraft.item.ItemStack[9];
+
+    public static net.minecraft.item.ItemStack outgoing(int slot) { return outgoing[slot]; }
     static long lastSwap;
     static int swapColumn, turns;
     private static boolean hidden;
@@ -67,7 +71,7 @@ public class HotbarCyclerClient implements ClientModInitializer {
         for (int i = 0; i < rows.length; i++) rows[i] = reg("key.hotbarcycler.row_" + (i + 1));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             currentPage = 0;
-            lastSwap = 0; hidden = false; combatTick = 0;
+            slide.reset(); java.util.Arrays.fill(outgoing,null); lastSwap = 0; hidden = false; combatTick = 0;
             wheelOpen = false;
             updateVisibility(null, HotbarCyclerConfig.get());
         });
@@ -152,6 +156,10 @@ public class HotbarCyclerClient implements ClientModInitializer {
 
     private static void rotate(MinecraftClient client, HotbarCyclerConfig c, int column, int amount) {
         if (amount == 0) return;
+        if (c.slideHotbar) {
+            for (int i=0;i<9;i++) if (Slide.affected(column,c.locked,i))
+                outgoing[i] = client.player.getInventory().getStack(i).copy();
+        }
         for (int i = 0; i < Math.abs(amount); i++) {
             boolean next = amount > 0;
             if (column >= 0) rotateColumn(client, column, next);
@@ -161,6 +169,7 @@ public class HotbarCyclerClient implements ClientModInitializer {
             }
         }
         long time = now();
+        slide.start(column,c.locked,amount,time);
         lastSwap = time; turns = amount; swapColumn = column;
         for (HudPart part : HudPart.values())
             state[part.ordinal()].afterSwap(time, c.duration, c.autoHide && part == HudPart.INVENTORY
