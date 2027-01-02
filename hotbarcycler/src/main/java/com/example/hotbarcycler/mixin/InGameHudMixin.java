@@ -2,6 +2,7 @@ package com.example.hotbarcycler.mixin;
 
 import com.example.hotbarcycler.HotbarCyclerClient;
 import com.example.hotbarcycler.HudPart;
+import com.example.hotbarcycler.Gear;
 import com.example.hotbarcycler.HudRenderer;
 import com.example.hotbarcycler.HotbarCyclerConfig;
 import net.minecraft.client.MinecraftClient;
@@ -28,9 +29,21 @@ public abstract class InGameHudMixin {
         if (HotbarCyclerClient.wheelOpen()) { HudRenderer.wheel(ctx, client, sw, sh); return; }
         if (HotbarCyclerClient.isColumnPreviewVisible())
             HudRenderer.draw(ctx, client, cfg, HudPart.COLUMN, HudPart.COLUMN.box(cfg, sw, sh), false);
-        if (HotbarCyclerClient.isRowIndicatorVisible())
-            HudRenderer.draw(ctx, client, cfg, HudPart.ROW, HudPart.ROW.box(cfg, sw, sh), false);
-        if (HotbarCyclerClient.isInventoryOverlayVisible())
-            HudRenderer.draw(ctx, client, cfg, HudPart.INVENTORY, HudPart.INVENTORY.box(cfg, sw, sh), false);
+        if (HotbarCyclerClient.isRowIndicatorVisible()) {
+            var box = HudPart.ROW.box(cfg,sw,sh);
+            if (cfg.docked() && !client.player.getOffHandStack().isEmpty()) {
+                boolean left = client.player.getMainArm() == net.minecraft.util.Arm.RIGHT;
+                if (left == (cfg.rowDock == HotbarCyclerConfig.Dock.LEFT)) {
+                    int x = box.x() + (left ? -29 : 29);
+                    box = new HudPart.Box(Math.max(0,Math.min(x,sw-box.w())),box.y(),box.w(),box.h(),1,1);
+                }
+            }
+            HudRenderer.draw(ctx,client,cfg,HudPart.ROW,box,false);
+        }
+        if (HotbarCyclerClient.isInventoryOverlayVisible()) {
+            HudRenderer.draw(ctx,client,cfg,HudPart.INVENTORY,HudPart.INVENTORY.box(cfg,sw,sh),false);
+            if (cfg.equipment) for (Gear gear : Gear.values()) if (gear.position(cfg)!=null)
+                HudRenderer.drawGear(ctx,client,cfg,gear,gear.box(cfg,sw,sh),false,-1,-1);
+        }
     }
 }
