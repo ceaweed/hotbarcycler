@@ -53,6 +53,8 @@ public class HotbarCyclerConfig {
     private static HotbarCyclerConfig instance;
 
     private void normalize() {
+        if (rowDock == null) rowDock = Dock.FREE;
+        dockGap = Math.clamp(dockGap, 0, 64);
         if (columnMode == null) columnMode = Mode.TOGGLE;
         if (rowMode == null) rowMode = Mode.TOGGLE;
         if (inventoryMode == null) inventoryMode = Mode.TOGGLE;
@@ -74,27 +76,17 @@ public class HotbarCyclerConfig {
     public Anchor columnAnchor = Anchor.DEFAULT, rowAnchor = Anchor.DEFAULT, inventoryAnchor = Anchor.DEFAULT;
     public boolean showInventoryOnJoin, verticalColumn, horizontalRow, snap, guides;
     public boolean skipEmptyRows, skipEmptySlots, clickSound, animate, fade;
-    public boolean highlightColumn, highlightNext, equipment, totals, vanillaStyle;
-    public boolean hideCombat, hideSwimming, hideRiding, rounded, safeZone;
+    public boolean highlightColumn, highlightNext, equipment, totals;
+    public boolean hideCombat, hideSwimming, hideRiding, safeZone;
     public boolean itemNames = true, wearWarning = true;
     public int slideMs = 180, warningPercent = 20;
-    public Style customStyle;
-    public record Style(boolean round, boolean gray, boolean textured, int columnBg, int inventoryBg,
-                        int columnEdge, int rowEdge, int inventoryEdge, int columnAlpha, int inventoryAlpha,
-                        int fill, int accent) {
-        public void restore(HotbarCyclerConfig c) {
-            c.rounded = round; c.vanillaStyle = gray; c.textureSlots = textured;
-            c.columnPreviewAlpha = columnBg; c.inventoryOverlayAlpha = inventoryBg;
-            c.columnBorder = columnEdge; c.rowBorder = rowEdge; c.inventoryBorder = inventoryEdge;
-            c.columnItems = columnAlpha; c.inventoryItems = inventoryAlpha;
-            c.rowFill = fill; c.accent = accent;
-        }
-    }
-    public Style style() {
-        return new Style(rounded, vanillaStyle, textureSlots, columnPreviewAlpha, inventoryOverlayAlpha,
-                columnBorder, rowBorder, inventoryBorder, columnItems, inventoryItems, rowFill, accent);
-    }
-    public boolean autoHide, textureSlots, padPreviews;
+    public enum Dock { FREE, LEFT, RIGHT }
+    public Dock rowDock = Dock.FREE;
+    public int dockGap;
+    public boolean defaultStyle;
+    public boolean docked() { return rowDock == Dock.LEFT || rowDock == Dock.RIGHT; }
+    public boolean horizontal() { return !docked() && horizontalRow; }
+    public boolean autoHide, padPreviews;
     public int columnItems = 100, inventoryItems = 100, rowFill = 100, modifierButton, wheelButton;
     public Layout custom;
 

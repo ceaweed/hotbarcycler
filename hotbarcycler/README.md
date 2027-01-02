@@ -4,7 +4,7 @@ Keep a pickaxe, torches, food and a shovel in one column. Cycle through them wit
 
 ## HUD preview for 26.4.1 only
 
-This 1.8.0 beta tries a new settings menu. Back up your config before testing. Use Java 25, Fabric Loader 0.20.0 or newer, and Fabric API. Keep only one Hotbar Cycler JAR in your mods folder.
+This 1.8.0 beta 2 tries a new settings menu. Back up your config before testing. Use Java 25, Fabric Loader 0.20.0 or newer, and Fabric API. Keep only one Hotbar Cycler JAR in your mods folder.
 
 ## Install the right build
 
@@ -41,9 +41,9 @@ The overlay is read-only. Open the regular inventory to rearrange stacks. Row nu
 Bind **Open Settings** in Minecraft Controls. The first three buttons open the settings for **Column Preview**, **Row Indicator** and **Inventory Overlay**. You can also open this screen from Mod Menu. You do not need to click a HUD element first.
 
 - **Show** sets when a preview appears. Toggle switches with each key press. Hold shows it while pressed. Always and Hidden are persistent. After cycling shows it briefly after a swap or key press. The timer is shared. Inventory's Toggle mode can also close after swapping.
-- **Size** changes slot dimensions. **Opacity** adjusts the background, borders and icons separately. Counts stay readable until icons are hidden. Oversized models rendered outside the normal item atlas may stay opaque.
+- **Size** changes slot dimensions. **Opacity** adjusts the frame and icons. Transparent also has a background setting. Counts stay readable until icons are hidden. Oversized models rendered outside the normal item atlas may stay opaque.
 - **Anchor** controls how a preview follows the window when resized. Pick Reset position and size to start over.
-- Inventory also has **Details** for highlights, equipment and selected item totals, and **Style** for spacing, accent color and resource-pack slots. Gray and textured slots supply their own backgrounds.
+- Inventory also has **Details** for highlights, equipment and selected item totals, and **Colors** for spacing and accent color.
 
 Back keeps the draft. Save applies every change. Cancel on the home screen or editor discards the draft. Esc returns to the main menu from the editor or a submenu. Esc on the main menu cancels.
 
@@ -51,11 +51,17 @@ Back keeps the draft. Save applies every change. Cancel on the home screen or ed
 
 Choose **Arrange HUD** for direct editing. Drag a center to move, an edge to stretch one axis, or a corner to resize proportionally. Scroll to zoom. Use the toolbar to move a single pixel, select overlapping elements, undo or redo. Menu returns to settings. Hidden previews remain visible while editing.
 
-Under **Layout presets**, Styles offers Vanilla, Classic Console, Minimal and Accessibility. Sizes offers Compact, Controller, Wide margins and Original. Choosing one opens the editor. Use Undo to revert. To keep a favorite, select **Custom > Store current layout** and Save. The saved layout includes position, scale, spacing and colors. Controls and visibility stay independent.
+### HUD style and hotbar snapping
+
+Click **Style** on the main screen to switch all three previews between **Transparent** and **Default**. Transparent keeps the original adjustable backgrounds and outlines. Default uses the active resource pack's hotbar frame and selection sprite. Neither option resets the layout.
+
+For a narrow four-section meter beside the hotbar, choose **Default**, then **Row Indicator > Position > Left of hotbar** with a gap of zero. The white segment marks the active row. You can also choose **Right of hotbar** or increase **Gap from hotbar** to clear a decorative border or offhand slot. Try **Arrange HUD** before saving.
+
+**Free** is the starting position mode. Snapping temporarily fits the indicator to the standard 22-pixel hotbar height. Switching back to Free restores your previous placement. Moving or resizing the snapped indicator in the editor detaches it and starts a new free placement. Mods that relocate the bar or draw their own textures may need Free placement or Transparent styling.
 
 ## HUD effects
 
-- **Appearance** enables rounded backgrounds, editor hover names and durability warnings. Amber means durability has reached your threshold, red means half that threshold or less.
+- **Appearance** enables editor hover names and durability warnings. Amber means durability has reached your threshold, red means half that threshold or less.
 - **Auto-hide** can temporarily hide the previews while swimming, riding or in combat. The five-second combat timer uses recent damage and swings aimed at living entities, so it can trigger on environmental damage or a miss.
 - **Guides** shows an orange area in the editor for the usual health, armor, food, experience and hotbar positions. It is a guide, so you can still place previews there. Extra health rows and other mods can extend outside it.
 - **Motion** enables sliding icons, sets the duration in milliseconds and fades timed previews. Shorter times look faster.
