@@ -2,9 +2,9 @@
 
 Keep a pickaxe, torches, food and a shovel in one column. Cycle through them without opening your inventory, or change all nine hotbar slots together. The on-screen previews show what you can reach next.
 
-## 1.8.0 beta 3
+## 1.8.0 beta 4
 
-Open Settings and choose **Column Preview**, **Row Indicator** or **Inventory Overlay**. Use **Arrange HUD** to move and resize them. The **Style** button changes all three together. **Cycling** now has a full row above Cancel and Save.
+Open Settings and choose **Column Preview**, **Row Indicator** or **Inventory Overlay**. Use **Arrange HUD** to move and resize them. The **Style** button changes all three together. Use **Stack** in the editor to switch between horizontal and vertical previews.
 
 ## Install the right build
 
@@ -26,7 +26,8 @@ Put a pickaxe in hotbar slot 1. Put a shovel, torches and food above it, from to
 
 | Control | What it does |
 | --- | --- |
-| Next / Previous Hotbar Row | Rotate all unlocked columns forward or backward. |
+| Row: Rotate Up | Bring the top inventory row into the unlocked hotbar slots. Formerly called Next Hotbar Row. |
+| Row: Rotate Down | Bring the bottom inventory row into the unlocked hotbar slots. Formerly called Previous Hotbar Row. |
 | Select Hotbar Row 1 through 4 | Go directly to a numbered page. The current hotbar starts as page 1 on join. |
 | Column: Rotate Up / Down | Bring the top or bottom inventory stack into the selected hotbar slot. |
 | Toggle Column Preview | Show the three items above the selected slot. |
@@ -50,6 +51,8 @@ Back keeps the draft. Save applies every change. Cancel on the home screen or ed
 ## Arrange HUD
 
 Choose **Arrange HUD** for direct editing. Drag a center to move, an edge to stretch one axis, or a corner to resize proportionally. Scroll to zoom. Use the toolbar to move a single pixel, select overlapping elements, undo or redo. Menu returns to settings. Hidden previews remain visible while editing.
+
+Select **Column** or **Row** in the editor and click **Stack: Horizontal** or **Stack: Vertical**. The label shows the current direction. Click it to switch. The same control appears under **Show** for free previews. Inventory keeps its grid. Turning a snapped row horizontal returns it to its saved Free placement. Use Undo to restore the snap or Save to keep your changes.
 
 ### HUD style and hotbar snapping
 
