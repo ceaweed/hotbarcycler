@@ -17,7 +17,7 @@ public class HotbarCyclerConfigScreen extends Screen {
     private Handle hover;
     private final HudDrag drag = new HudDrag();
     private int barY;
-    private Button picker;
+    private Button picker, stackButton;
 
     public HotbarCyclerConfigScreen(Screen parent) {
         super(Component.literal("Hotbar Cycler"));
@@ -61,7 +61,7 @@ public class HotbarCyclerConfigScreen extends Screen {
             settings(cx);
             return;
         }
-        barY = bottom ? height - 61 : 4;
+        barY = bottom ? height - 70 : 4;
         int x = cx - 153, y = barY;
         picker = button(selected.label, x, y, 62, () -> {
             HudPart[] parts = HudPart.values();
@@ -80,12 +80,27 @@ public class HotbarCyclerConfigScreen extends Screen {
         button("Down", x + 106, y, 36, () -> move(0, 1));
         button("-", x + 144, y, 22, () -> zoom(-1));
         button("+", x + 208, y, 22, () -> zoom(1));
+        stackButton = button(selected.stackLabel(draft), x, y + 22, 110, this::toggleStack);
+        stackButton.setVisible(selected != HudPart.INVENTORY);
         button(bottom ? "Bar: Top" : "Bar: Bottom", x + 232, y, 74, () -> { bottom = !bottom; rebuild(); });
+    }
+
+    private void toggleStack() {
+        if (selected == HudPart.INVENTORY) return;
+        remember();
+        selected.toggleStack(draft);
+        refreshStack();
+    }
+
+    private void refreshStack() {
+        stackButton.setVisible(selected != HudPart.INVENTORY);
+        stackButton.setMessage(Component.literal(selected.stackLabel(draft)));
     }
 
     private void select(HudPart part) {
         if (selected != part) { group = 0; page = 0; }
         selected = part;
+        refreshStack();
         picker.setMessage(Component.literal(part.label));
     }
 
@@ -94,6 +109,7 @@ public class HotbarCyclerConfigScreen extends Screen {
         selected.anchor(draft, HotbarCyclerConfig.Anchor.DEFAULT);
         Box b = selected.box(new HotbarCyclerConfig(), width, height);
         selected.place(draft, width, height, b.x(), b.y(), 1, 1);
+        if (!options) refreshStack();
     }
 
 
@@ -336,8 +352,7 @@ public class HotbarCyclerConfigScreen extends Screen {
             }
             if (col) flag("Show empty columns", c.showEmptyColumns, () -> c.showEmptyColumns = !c.showEmptyColumns);
             if (row && c.docked()) return;
-            if (col || row) flag("Stack vertically", col ? c.verticalColumn : !c.horizontalRow,
-                    () -> { if (col) c.verticalColumn = !c.verticalColumn; else c.horizontalRow = !c.horizontalRow; });
+            if (col || row) row(selected.stackLabel(c), () -> selected.toggleStack(c), () -> selected.toggleStack(c));
             else number("Visible columns", c.inventoryOverlaySlotsPerRow, 1, 9, 1, "", n -> c.inventoryOverlaySlotsPerRow = n);
         } else if (page == 1) {
             if (row && c.docked()) {
@@ -396,6 +411,7 @@ public class HotbarCyclerConfigScreen extends Screen {
             return;
         }
         if (Pad.pressed(Pad.START)) { save(); return; }
+        if (Pad.pressed(Pad.A)) { toggleStack(); return; }
         if (Pad.pressed(Pad.X)) { home(); return; }
         if (Pad.pressed(Pad.Y)) { history(Pad.down(Pad.BACK)); return; }
         if (Pad.pressed(Pad.LB)) select(HudPart.values()[(selected.ordinal() + 2) % 3]);
@@ -482,7 +498,7 @@ public class HotbarCyclerConfigScreen extends Screen {
     }
 
     private boolean overBar(double x, double y) {
-        return Math.abs(x - width / 2) <= 156 && y >= barY - 3 && y < barY + 58;
+        return Math.abs(x - width / 2) <= 156 && y >= barY - 3 && y < barY + 67;
     }
 
     @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent click, boolean doubled) {
@@ -544,9 +560,13 @@ public class HotbarCyclerConfigScreen extends Screen {
             for (HudPart p : HudPart.values()) if (p != selected) drawPart(g, p, !overBar(mx, my) && hit(mx, my) == p ? 0xFF61F7EA : 0x998CCBFF);
             drawPart(g, selected, 0xFFFFDC73);
             if (!drag.active()) {
-                g.fill(cx - 156, barY - 3, cx + 156, barY + 58, 0xEB11151D);
+                g.fill(cx - 156, barY - 3, cx + 156, barY + 67, 0xEB11151D);
                 text(g, Math.round(Math.max(box(selected).sx(), box(selected).sy()) * 100) + "%", cx + 34, barY + 28, 0xFFFFDC73);
-                text(g, padHints() ? padHint() : "Center: move   Edge: stretch   Corner: scale", cx, barY + 46, 0xFFFFFFFF);
+                boolean grid = selected == HudPart.INVENTORY;
+                String hint = grid ? (padHints() ? padHint() : "Center: move   Edge: stretch   Corner: scale")
+                        : selected == HudPart.ROW && draft.docked() ? "Horizontal releases the snap"
+                        : padHints() ? "Bottom face button: switch stack" : "Drag to move or resize";
+                text(g, hint, grid ? cx : cx + 56, barY + 50, 0xFFFFFFFF);
             } else return;
         }
         super.extractRenderState(g);
