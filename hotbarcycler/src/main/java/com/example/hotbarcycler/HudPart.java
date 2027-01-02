@@ -35,6 +35,21 @@ public enum HudPart {
         }
     }
 
+    public String stackLabel(HotbarCyclerConfig c) {
+        if (this == INVENTORY) return "";
+        boolean vertical = this == COLUMN ? c.verticalColumn : !c.horizontal();
+        return vertical ? "Stack: Vertical" : "Stack: Horizontal";
+    }
+
+    public void toggleStack(HotbarCyclerConfig c) {
+        if (this == COLUMN) c.verticalColumn = !c.verticalColumn;
+        if (this == ROW) {
+            boolean horizontal = !c.horizontal();
+            c.rowDock = HotbarCyclerConfig.Dock.FREE;
+            c.horizontalRow = horizontal;
+        }
+    }
+
     public int slotWidth(HotbarCyclerConfig c) {
         return switch (this) {
             case COLUMN -> Math.max(16, c.columnPreviewSlotWidth);
