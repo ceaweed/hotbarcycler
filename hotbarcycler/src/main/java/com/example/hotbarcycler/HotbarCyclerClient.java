@@ -37,7 +37,7 @@ public class HotbarCyclerClient implements ClientModInitializer {
     public static int wheelTarget() { return wheelTarget; }
     static long now() { return System.nanoTime() / 1_000_000L; }
     private static boolean visible(HudPart p) {
-        return state[p.ordinal()].visible(HotbarCyclerConfig.get().mode(p), now());
+        return !hidden && state[p.ordinal()].visible(HotbarCyclerConfig.get().mode(p), now());
     }
     public static boolean isColumnPreviewVisible() { return visible(HudPart.COLUMN); }
     public static boolean isRowIndicatorVisible() { return visible(HudPart.ROW); }

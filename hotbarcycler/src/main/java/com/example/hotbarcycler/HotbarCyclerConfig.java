@@ -54,7 +54,7 @@ public class HotbarCyclerConfig {
 
     private void normalize() {
         if (rowDock == null) rowDock = Dock.FREE;
-        dockGap = Math.clamp(dockGap, 0, 64);
+        dockGap = Math.min(64, Math.max(0, dockGap));
         if (columnMode == null) columnMode = Mode.TOGGLE;
         if (rowMode == null) rowMode = Mode.TOGGLE;
         if (inventoryMode == null) inventoryMode = Mode.TOGGLE;

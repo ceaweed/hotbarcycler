@@ -6,12 +6,12 @@ public final class Visuals {
     private Visuals() {}
 
     public static int tint(int percent) {
-        int alpha = Math.round(255 * Math.clamp(percent, 0, 100) / 100f);
+        int alpha = Math.round(255 * Math.min(100, Math.max(0, percent)) / 100f);
         return alpha * 0x01010101; // premultiplied item atlas
     }
 
     public static float remaining(long elapsed, int duration) {
-        float t = Math.clamp(elapsed / (float)Math.max(1, duration), 0f, 1f);
+        float t = Math.min(1f, Math.max(0f, elapsed / (float)Math.max(1, duration)));
         return 1 - t*t*(3-2*t);
     }
 

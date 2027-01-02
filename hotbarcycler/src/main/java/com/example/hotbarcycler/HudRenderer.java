@@ -122,6 +122,11 @@ public final class HudRenderer {
 
     public static void draw(GuiGraphicsExtractor g, Minecraft mc, HotbarCyclerConfig c,
                             HudPart part, Box box, boolean editing) {
+        draw(g,mc,c,part,box,editing,-1,-1);
+    }
+
+    public static void draw(GuiGraphicsExtractor g, Minecraft mc, HotbarCyclerConfig c,
+                            HudPart part, Box box, boolean editing, int mx, int my) {
         var matrices = g.pose();
         matrices.pushMatrix();
         try {
@@ -160,7 +165,7 @@ public final class HudRenderer {
                     slot(icons, c, g, c.verticalColumn ? 0 : slide*(w+2), c.verticalColumn ? slide*(h+2) : 0, c.columnItems, false, i == 0 ? a : i == 1 ? b : d, x, y, w, h,
                             alpha(dark(c.columnPreviewAlpha), fade), alpha(i == 2 && !d.isEmpty() ? 0xAAFFFFFF : 0x55FFFFFF, border), false, accent, border);
                 }
-                renderIcons(g, mc, c, box, icons, editing, fade, part);
+                renderIcons(g, mc, c, box, icons, editing, fade, part,mx,my);
                 return;
             }
             int bg = alpha(dark(c.inventoryOverlayAlpha), fade);
@@ -209,7 +214,7 @@ public final class HudRenderer {
                     slot(icons, c, g, 0, 0, c.inventoryItems, false, item, width - w - 6, 6 + i * cell, w, cell - 1, bg, alpha(0x99FFFFFF, border), false, accent, border);
                 }
             }
-            renderIcons(g, mc, c, box, icons, editing, fade, part);
+            renderIcons(g, mc, c, box, icons, editing, fade, part,mx,my);
             if (c.totals) details(g, mc, c, selected, bottom + padding + h + 4);
         } finally {
             matrices.popMatrix();
@@ -234,9 +239,9 @@ public final class HudRenderer {
     }
 
     private static void renderIcons(GuiGraphicsExtractor g, Minecraft mc, HotbarCyclerConfig c, Box box,
-                                    java.util.List<Icon> icons, boolean editing, float fade, HudPart part) {
+                                    java.util.List<Icon> icons, boolean editing, float fade, HudPart part, int mx, int my) {
         var m = g.pose();
-        int mx = g.mouseX(), my = g.mouseY();
+
         float localX = (mx-box.x())/box.sx(), localY = (my-box.y())/box.sy();
         ItemStack hover = ItemStack.EMPTY;
         g.enableScissor(0,0,part.baseWidth(c),part.baseHeight(c));
