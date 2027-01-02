@@ -9,7 +9,7 @@ public class FeatureTest {
         assert c.columnMode == Mode.TOGGLE && c.columnAnchor == Anchor.DEFAULT;
         assert c.gap == 2 && !c.controller && c.locked == 0;
         assert c.columnItems == 100 && c.inventoryItems == 100 && c.rowFill == 100;
-        assert !c.autoHide && !c.textureSlots && c.custom == null;
+        assert !c.autoHide && !c.defaultStyle && c.custom == null;
         assert Pad.modifier(c) == Pad.LS && Pad.wheel(c) == Pad.RS;
         var keys = java.nio.ByteBuffer.allocate(15);
         int[] expected = {Pad.A, Pad.B, Pad.X, Pad.Y, Pad.LB, Pad.RB, Pad.BACK, Pad.START,
@@ -98,6 +98,39 @@ public class FeatureTest {
                 assert panel.x() + panel.w() <= 320 && panel.y() + panel.h() <= 240;
             }
         }
+        assert Visuals.tint(100) == -1 && Visuals.tint(0) == 0 && Visuals.tint(50) == 0x80808080;
+        assert Visuals.remaining(0, 200) == 1 && Visuals.remaining(100, 200) == .5f && Visuals.remaining(250, 200) == 0;
+        assert Visuals.warning(0,0,20) == 0 && Visuals.warning(100,79,20) == 0;
+        assert Visuals.warning(100,80,20) == 0xFFFFBA32 && Visuals.warning(100,91,20) == 0xFFFF4545;
+        assert !Visuals.hide(c,3,true,true);
+        c.hideCombat = true;
+        assert Visuals.hide(c,99,false,false) && !Visuals.hide(c,100,false,false);
+        c.hideSwimming = c.hideRiding = true;
+        assert Visuals.hide(c,-1,true,false) && Visuals.hide(c,-1,false,true);
+        assert c.rowDock == Dock.FREE;
+        c.horizontalRow = true;
+        Box free = ROW.box(c, 427, 240);
+        for (boolean styled : new boolean[]{true,false}) {
+            c.defaultStyle = styled;
+            for (int width : new int[]{320,427,640,853}) for (int gap : new int[]{0,3,20,62}) {
+                c.dockGap = gap;
+                c.rowDock = Dock.LEFT;
+                Box left = ROW.box(c,width,240);
+                assert left.x()+left.w()+gap == width/2-91 && left.y()==218;
+                assert left.w()==6 && left.h()==22 && !c.horizontal();
+                c.rowDock = Dock.RIGHT;
+                Box right = ROW.box(c,width,480);
+                assert right.x()==width/2+91+gap && right.y()==458;
+                assert c.copy().rowDock == Dock.RIGHT;
+            }
+        }
+        c.rowDock = Dock.FREE;
+        assert c.horizontal() && free.equals(ROW.box(c,427,240));
+        c.rowDock = Dock.LEFT;
+        Box dock = ROW.box(c,427,240);
+        c.snap = false;
+        ROW.drag(c,427,240,dock,Handle.MOVE,9,-23);
+        assert !c.docked() && ROW.box(c,427,240).x()==dock.x()+9;
         System.out.println("Feature checks passed");
     }
 }
