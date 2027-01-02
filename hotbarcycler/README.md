@@ -2,7 +2,7 @@
 
 Keep a pickaxe, torches, food and a shovel in one column. Cycle through them without opening your inventory, or change all nine hotbar slots together. The on-screen previews show what you can reach next.
 
-## 1.8.0 beta 4
+## 1.8.0
 
 Open Settings and choose **Column Preview**, **Row Indicator** or **Inventory Overlay**. Use **Arrange HUD** to move and resize them. The **Style** button changes all three together. Use **Stack** in the editor to switch between horizontal and vertical previews.
 
