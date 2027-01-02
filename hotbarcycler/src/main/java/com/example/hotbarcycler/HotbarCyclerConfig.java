@@ -15,6 +15,7 @@ import java.nio.file.Path;
  * All offsets are GUI (scaled) pixels.  +X = right,  +Y = down.
  */
 public class HotbarCyclerConfig {
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("hotbarcycler");
 
     public boolean showColumnPreview       = true;
     public boolean showEmptyColumns        = false;
@@ -52,6 +53,8 @@ public class HotbarCyclerConfig {
     private static HotbarCyclerConfig instance;
 
     private void normalize() {
+        if (rowDock == null) rowDock = Dock.FREE;
+        dockGap = Math.min(64, Math.max(0, dockGap));
         if (columnMode == null) columnMode = Mode.TOGGLE;
         if (rowMode == null) rowMode = Mode.TOGGLE;
         if (inventoryMode == null) inventoryMode = Mode.TOGGLE;
@@ -66,14 +69,24 @@ public class HotbarCyclerConfig {
     public float columnScaleY, rowScaleY, inventoryScaleY;
     public float columnScale = 1f, rowScale = 1f, inventoryScale = 1f;
 
+    // Keep old visibility fields so existing config files still load.
     public enum Mode { TOGGLE, ALWAYS, HOLD, TIMED, OFF }
     public enum Anchor { DEFAULT, TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, CENTER, HOTBAR }
     public Mode columnMode = Mode.TOGGLE, rowMode = Mode.TOGGLE, inventoryMode = Mode.TOGGLE;
     public Anchor columnAnchor = Anchor.DEFAULT, rowAnchor = Anchor.DEFAULT, inventoryAnchor = Anchor.DEFAULT;
     public boolean showInventoryOnJoin, verticalColumn, horizontalRow, snap, guides;
     public boolean skipEmptyRows, skipEmptySlots, clickSound, animate, fade;
-    public boolean highlightColumn, highlightNext, equipment, totals, vanillaStyle;
-    public boolean autoHide, textureSlots, padPreviews;
+    public boolean highlightColumn, highlightNext, equipment, totals;
+    public boolean hideCombat, hideSwimming, hideRiding, safeZone;
+    public boolean itemNames = true, wearWarning = true;
+    public int slideMs = 180, warningPercent = 20;
+    public enum Dock { FREE, LEFT, RIGHT }
+    public Dock rowDock = Dock.FREE;
+    public int dockGap;
+    public boolean defaultStyle;
+    public boolean docked() { return rowDock == Dock.LEFT || rowDock == Dock.RIGHT; }
+    public boolean horizontal() { return !docked() && horizontalRow; }
+    public boolean autoHide, padPreviews;
     public int columnItems = 100, inventoryItems = 100, rowFill = 100, modifierButton, wheelButton;
     public Layout custom;
 
@@ -158,7 +171,7 @@ public class HotbarCyclerConfig {
                 HotbarCyclerConfig cfg = GSON.fromJson(r, HotbarCyclerConfig.class);
                 if (cfg != null) { cfg.normalize(); return cfg; }
             } catch (IOException | com.google.gson.JsonParseException e) {
-                HotbarCyclerMod.LOGGER.warn("Failed to load config, using defaults: {}", e.getMessage());
+                LOGGER.warn("Failed to load config, using defaults: {}", e.getMessage());
             }
         }
         HotbarCyclerConfig cfg = new HotbarCyclerConfig();
@@ -174,7 +187,7 @@ public class HotbarCyclerConfig {
                 GSON.toJson(this, w);
             }
         } catch (IOException e) {
-            HotbarCyclerMod.LOGGER.warn("Failed to save config: {}", e.getMessage());
+            LOGGER.warn("Failed to save config: {}", e.getMessage());
         }
     }
 

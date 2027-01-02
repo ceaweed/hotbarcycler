@@ -20,7 +20,8 @@
     ]
   },
   "mixins": [
-    "hotbarcycler.mixins.json"
+    "hotbarcycler.mixins.json",
+    "hotbarcycler.visuals.json"
   ],
   "depends": {
     "fabricloader": ">=0.14.0",
