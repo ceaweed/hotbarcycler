@@ -127,6 +127,7 @@ public final class HudRenderer {
 
     public static void draw(GuiGraphicsExtractor g, Minecraft mc, HotbarCyclerConfig c,
                             HudPart part, Box box, boolean editing, int mx, int my) {
+        boolean framed = c.framed(part);
         var matrices = g.pose();
         matrices.pushMatrix();
         try {
@@ -142,7 +143,7 @@ public final class HudRenderer {
             matrices.scale(box.sx(), box.sy());
             int w = part.slotWidth(c), h = part.slotHeight(c);
             if (part == ROW) {
-                if (c.defaultStyle) { marker(g,c,fade,border); return; }
+                if (framed) { marker(g,c,fade,border); return; }
                 for (int i = 0; i < 4; i++) {
                     int x = c.horizontal() ? i * (w + 2) : 0;
                     int y = c.horizontal() ? 0 : i * (h + 2);
@@ -157,12 +158,12 @@ public final class HudRenderer {
             if (part == COLUMN) {
                 ItemStack a = stack(mc, selected + 9), b = stack(mc, selected + 18), d = stack(mc, selected + 27);
                 if (!editing && !c.showEmptyColumns && a.isEmpty() && b.isEmpty() && d.isEmpty()) return;
-                if (c.defaultStyle) strip(g,0,0,part.baseWidth(c),part.baseHeight(c),3,c.verticalColumn,border);
+                if (framed) strip(g,0,0,part.baseWidth(c),part.baseHeight(c),3,c.verticalColumn,border);
                 for (int i = 0; i < 3; i++) {
                     int x = c.verticalColumn ? 0 : i * (w + 2);
                     int y = c.verticalColumn ? i * (h + 2) : 0;
                     float slide = moving(c, selected) ? pulse * HotbarCyclerClient.turns : 0;
-                    slot(icons, c, g, c.verticalColumn ? 0 : slide*(w+2), c.verticalColumn ? slide*(h+2) : 0, c.columnItems, false, i == 0 ? a : i == 1 ? b : d, x, y, w, h,
+                    slot(icons, framed, g, c.verticalColumn ? 0 : slide*(w+2), c.verticalColumn ? slide*(h+2) : 0, c.columnItems, false, i == 0 ? a : i == 1 ? b : d, x, y, w, h,
                             alpha(dark(c.columnPreviewAlpha), fade), alpha(i == 2 && !d.isEmpty() ? 0xAAFFFFFF : 0x55FFFFFF, border), false, accent, border);
                 }
                 renderIcons(g, mc, c, box, icons, editing, fade, part,mx,my);
@@ -172,8 +173,8 @@ public final class HudRenderer {
             int padding = Math.max(0, c.inventoryOverlayHotbarPadding);
             int bottom = 6 + 3 * h + 2 * c.gap;
             int width = part.baseWidth(c), height = part.baseHeight(c);
-            if (!c.defaultStyle && bg >>> 24 != 0) g.fill(0,0,width,height,bg);
-            if (!c.defaultStyle && padding >= 2) {
+            if (!framed && bg >>> 24 != 0) g.fill(0,0,width,height,bg);
+            if (!framed && padding >= 2) {
                 int y = bottom + padding / 2;
                 g.fill(6, y, width - 6, y + 1, alpha(0x66FFFFFF, border));
             }
@@ -182,7 +183,7 @@ public final class HudRenderer {
             for (int row = 0; row < 4; row++) {
                 boolean bar = row == 3;
                 int y = bar ? bottom + padding : 6 + row * (h + c.gap);
-                if (c.defaultStyle && c.gap <= 2) {
+                if (framed && c.gap <= 2) {
                     int length = columns(c)*w + (columns(c)-1)*c.gap;
                     strip(g,5,y-1,length+2,h+2,columns(c),false,border);
                 }
@@ -194,8 +195,8 @@ public final class HudRenderer {
                     int from = Math.floorMod(row + HotbarCyclerClient.turns, 4);
                     int sourceY = from == 3 ? bottom + padding : 6 + from * (h + c.gap);
                     float delta = moving(c, col) ? (sourceY - y) * pulse : 0;
-                    if (c.defaultStyle && c.gap > 2) strip(g,x-1,y-1,w+2,h+2,1,false,border);
-                    slot(icons, c, g, 0, delta, c.inventoryItems, marked, stack(mc, index), x, y, w, h, bg, alpha(edge, border),
+                    if (framed && c.gap > 2) strip(g,x-1,y-1,w+2,h+2,1,false,border);
+                    slot(icons, framed, g, 0, delta, c.inventoryItems, marked, stack(mc, index), x, y, w, h, bg, alpha(edge, border),
                             bar && col == selected, accent, border);
                     if (bar && c.locked(col)) g.fill(x + 2, y + 2, x + 6, y + 5, alpha(0xFFFFDC73, fade));
                 }
@@ -210,8 +211,8 @@ public final class HudRenderer {
                         case 3 -> EquipmentSlot.FEET;
                         default -> EquipmentSlot.OFFHAND;
                     });
-                    if (c.defaultStyle) strip(g,width-w-6,6+i*cell,w,cell-1,1,false,border);
-                    slot(icons, c, g, 0, 0, c.inventoryItems, false, item, width - w - 6, 6 + i * cell, w, cell - 1, bg, alpha(0x99FFFFFF, border), false, accent, border);
+                    if (framed) strip(g,width-w-6,6+i*cell,w,cell-1,1,false,border);
+                    slot(icons, framed, g, 0, 0, c.inventoryItems, false, item, width - w - 6, 6 + i * cell, w, cell - 1, bg, alpha(0x99FFFFFF, border), false, accent, border);
                 }
             }
             renderIcons(g, mc, c, box, icons, editing, fade, part,mx,my);
@@ -223,10 +224,10 @@ public final class HudRenderer {
 
     private record Icon(ItemStack item, float x, float y, int w, int h, int opacity) {}
 
-    private static void slot(java.util.List<Icon> icons, HotbarCyclerConfig c, GuiGraphicsExtractor g,
+    private static void slot(java.util.List<Icon> icons, boolean framed, GuiGraphicsExtractor g,
                              float dx, float dy, int opacity, boolean marked, ItemStack item, int x, int y,
                              int w, int h, int bg, int edge, boolean selected, int accent, float border) {
-        if (c.defaultStyle) {
+        if (framed) {
             if (marked) g.fill(x+1,y+1,x+w-1,y+h-1,alpha(0x44000000 | accent,border));
             if (selected) g.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, SELECTION,
                     x-2,y-2,w+4,h+3,alpha(0xFFFFFFFF,border));

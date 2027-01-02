@@ -2,9 +2,9 @@
 
 Keep a pickaxe, torches, food and a shovel in one column. Cycle through them without opening your inventory, or change all nine hotbar slots together. The on-screen previews show what you can reach next.
 
-## 1.8.0
+## 1.8.1
 
-Open Settings and choose **Column Preview**, **Row Indicator** or **Inventory Overlay**. Use **Arrange HUD** to move and resize them. The **Style** button changes all three together. Use **Stack** in the editor to switch between horizontal and vertical previews.
+Open Settings and choose **Column Preview**, **Row Indicator** or **Inventory Overlay**. Use **Arrange HUD** to move and resize them. Each preview has its own **Style** tab. Use **Stack** in the editor to switch between horizontal and vertical previews.
 
 ## Install the right build
 
@@ -42,7 +42,7 @@ The overlay is read-only. Open the regular inventory to rearrange stacks. Row nu
 Bind **Open Settings** in Minecraft Controls. The first three buttons open the settings for **Column Preview**, **Row Indicator** and **Inventory Overlay**. You can also open this screen from Mod Menu. You do not need to click a HUD element first.
 
 - **Show** sets when a preview appears. Toggle switches with each key press. Hold shows it while pressed. Always and Hidden are persistent. After cycling shows it briefly after a swap or key press. The timer is shared. Inventory's Toggle mode can also close after swapping.
-- **Size** changes slot dimensions. **Opacity** adjusts the frame and icons. Transparent also has a background setting. Counts stay readable until icons are hidden. Oversized models rendered outside the normal item atlas may stay opaque.
+- **Size** changes slot dimensions. **Style** switches the frame and adjusts opacity. Transparent also has a background setting. Counts stay readable until icons are hidden. Oversized models rendered outside the normal item atlas may stay opaque.
 - **Position** (Column and Row) or **Anchor** (Inventory) controls how a preview follows the window when resized. Pick Reset position and size to start over.
 - Inventory also has **Details** for highlights, equipment and selected item totals, and **Colors** for spacing and accent color.
 
@@ -56,9 +56,11 @@ Select **Column** or **Row** in the editor and click **Stack: Horizontal** or **
 
 ### HUD style and hotbar snapping
 
-Click **Style** on the main screen to switch all three previews between **Transparent** and **Default**. Transparent keeps the original adjustable backgrounds and outlines. Default uses the active resource pack's hotbar frame and selection sprite. Neither option resets the layout.
+Open a preview and select **Style** to choose **Transparent** or **Default** for just that element. Upgrading from 1.8.0 gives all three previews your previous style. Transparent keeps the original adjustable backgrounds and outlines. Default uses the active resource pack's hotbar frame and selection sprite. Neither option resets the layout.
 
-For a narrow four-section meter beside the hotbar, choose **Default**, then **Row Indicator > Position > Left of hotbar** with a gap of zero. The white segment marks the active row. You can also choose **Right of hotbar** or increase **Gap from hotbar** to clear a decorative border or offhand slot. Try **Arrange HUD** before saving.
+For hotbar frames with a clear inventory, set **Column Preview > Style** and **Row Indicator > Style** to **Default**. Set **Inventory Overlay > Style** to **Transparent** with **Background** at **0%**. Choose **Back** between previews and **Save** when finished.
+
+For a narrow four-section meter beside the hotbar, choose **Row Indicator > Style > Default**, then **Row Indicator > Position > Left of hotbar** with a gap of zero. The white segment marks the active row. You can also choose **Right of hotbar** or increase **Gap from hotbar** to clear a decorative border or offhand slot. Try **Arrange HUD** before saving.
 
 **Free** is the starting position mode. Snapping temporarily fits the indicator to the standard 22-pixel hotbar height. Switching back to Free restores your previous placement. Moving or resizing the snapped indicator in the editor detaches it and starts a new free placement. Mods that relocate the bar or draw their own textures may need Free placement or Transparent styling.
 
