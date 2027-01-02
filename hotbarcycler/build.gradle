@@ -53,7 +53,7 @@ jar {
 }
 
 sourceSets.test.java.srcDirs = ['tests']
-['EditorTest', 'com.example.hotbarcycler.FeatureTest', 'com.example.hotbarcycler.RotationTest'].each { entry ->
+['com.example.hotbarcycler.SlideTest', 'com.example.hotbarcycler.ThemeTest', 'com.example.hotbarcycler.GearTest', 'EditorTest', 'com.example.hotbarcycler.FeatureTest', 'com.example.hotbarcycler.RotationTest'].each { entry ->
     def verify = tasks.register("run${entry.tokenize('.').last()}", JavaExec) {
         dependsOn testClasses
         classpath = sourceSets.test.runtimeClasspath

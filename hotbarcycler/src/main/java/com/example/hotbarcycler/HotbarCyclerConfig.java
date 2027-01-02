@@ -54,6 +54,9 @@ public class HotbarCyclerConfig {
 
     private void normalize() {
         migrateStyles();
+        migrateMotion();
+        slideMs = Math.max(75, Math.min(500,slideMs));
+        if (hotbar == null) hotbar = Bar.SILVER;
         if (rowDock == null) rowDock = Dock.FREE;
         dockGap = Math.min(64, Math.max(0, dockGap));
         if (columnMode == null) columnMode = Mode.TOGGLE;
@@ -76,7 +79,23 @@ public class HotbarCyclerConfig {
     public Mode columnMode = Mode.TOGGLE, rowMode = Mode.TOGGLE, inventoryMode = Mode.TOGGLE;
     public Anchor columnAnchor = Anchor.DEFAULT, rowAnchor = Anchor.DEFAULT, inventoryAnchor = Anchor.DEFAULT;
     public boolean showInventoryOnJoin, verticalColumn, horizontalRow, snap, guides;
-    public boolean skipEmptyRows, skipEmptySlots, clickSound, animate, fade;
+    public boolean skipEmptyRows, skipEmptySlots, clickSound, fade;
+    private Boolean animate; // 1.8.x migration only
+    public boolean slideHotbar=true, slideRow=true, slideColumn=true, slideInventory=true;
+
+    void migrateMotion() {
+        if (animate == null) return;
+        slideHotbar = slideRow = slideColumn = slideInventory = animate;
+        animate = null;
+    }
+
+    public boolean slides(HudPart part) {
+        return switch (part) {
+            case COLUMN -> slideColumn;
+            case ROW -> slideRow;
+            case INVENTORY -> slideInventory;
+        };
+    }
     public boolean highlightColumn, highlightNext, equipment, totals;
     public boolean hideCombat, hideSwimming, hideRiding, safeZone;
     public boolean itemNames = true, wearWarning = true;
@@ -84,7 +103,46 @@ public class HotbarCyclerConfig {
     public enum Dock { FREE, LEFT, RIGHT }
     public Dock rowDock = Dock.FREE;
     public int dockGap;
-    public enum Style { TRANSPARENT, DEFAULT }
+    public enum Style { TRANSPARENT, DEFAULT, SILVER, DARK }
+    // Keep DEFAULT as the old texture-pack style on disk.
+    public enum Bar { VANILLA, SILVER, DARK }
+    public Bar hotbar = Bar.SILVER;
+    public boolean vanillaOnly;
+    public enum Theme {
+        DEFAULT("Default", Bar.SILVER, Style.SILVER, "Silver frames and a white selection."),
+        DARK("Dark Mode", Bar.DARK, Style.DARK, "Charcoal frames with a bright selection."),
+        BETTER("Better Vanilla", Bar.VANILLA, Style.DEFAULT, "Your hotbar textures with matching previews."),
+        CLEAR("Transparent", Bar.VANILLA, Style.TRANSPARENT, "Your hotbar with clear previews."),
+        VANILLA("Vanilla", Bar.VANILLA, null, "Hides all previews. Cycling still works.");
+
+        public final String label, hint;
+        final Bar bar;
+        final Style style;
+        Theme(String label, Bar bar, Style style, String hint) {
+            this.label=label; this.bar=bar; this.style=style; this.hint=hint;
+        }
+    }
+
+    public void applyTheme(Theme theme) {
+        vanillaOnly = theme == Theme.VANILLA;
+        hotbar = theme.bar;
+        if (vanillaOnly) return;
+        for (HudPart p : HudPart.values()) setStyle(p, theme.style);
+        rowDock = Dock.LEFT;
+        dockGap = 0;
+        if (theme == Theme.CLEAR) columnPreviewAlpha = inventoryOverlayAlpha = 0;
+    }
+
+    public Theme theme() {
+        if (vanillaOnly) return Theme.VANILLA;
+        for (Theme t : Theme.values()) {
+            if (hotbar == t.bar && style(HudPart.COLUMN) == t.style
+                    && style(HudPart.ROW) == t.style && style(HudPart.INVENTORY) == t.style)
+                return t;
+        }
+        return null;
+    }
+    private int configRevision;
     private Boolean defaultStyle; // 1.8.0 only, dropped when the migrated config is saved
     private Style columnStyle, rowStyle, inventoryStyle;
 
@@ -96,17 +154,22 @@ public class HotbarCyclerConfig {
         defaultStyle = null;
     }
 
-    public boolean framed(HudPart part) {
+    public boolean framed(HudPart part) { return style(part) != Style.TRANSPARENT; }
+
+    public Style style(HudPart part) {
         Style value = switch (part) {
             case COLUMN -> columnStyle;
             case ROW -> rowStyle;
             case INVENTORY -> inventoryStyle;
         };
-        return value == null ? Boolean.TRUE.equals(defaultStyle) : value == Style.DEFAULT;
+        return value != null ? value : Boolean.TRUE.equals(defaultStyle) ? Style.DEFAULT : Style.TRANSPARENT;
     }
 
     public void setFramed(HudPart part, boolean enabled) {
-        Style value = enabled ? Style.DEFAULT : Style.TRANSPARENT;
+        setStyle(part, enabled ? Style.DEFAULT : Style.TRANSPARENT);
+    }
+
+    public void setStyle(HudPart part, Style value) {
         switch (part) {
             case COLUMN -> columnStyle = value;
             case ROW -> rowStyle = value;
@@ -116,16 +179,19 @@ public class HotbarCyclerConfig {
 
     public boolean docked() { return rowDock == Dock.LEFT || rowDock == Dock.RIGHT; }
     public boolean horizontal() { return !docked() && horizontalRow; }
+
     public boolean autoHide, padPreviews;
     public int columnItems = 100, inventoryItems = 100, rowFill = 100, modifierButton, wheelButton;
     public Layout custom;
+    public Gear.Position armorPos, offhandPos;
+    public boolean attachedGear() { return equipment && (armorPos == null || offhandPos == null); }
 
     /** Saved independently of controls and cycling preferences. */
     public record Layout(int cx, int cy, int rx, int ry, int ix, int iy,
                          float cw, float ch, float rw, float rh, float iw, float ih,
                          Anchor column, Anchor row, Anchor inventory, boolean vertical, boolean horizontal,
                          int columnWidth, int columnHeight, int rowWidth, int rowHeight,
-                         int size, int columns, int padding, int spacing) {
+                         int size, int columns, int padding, int spacing, Gear.Position armor, Gear.Position offhand) {
         public void restore(HotbarCyclerConfig c) {
             c.columnPreviewOffsetX = cx; c.columnPreviewOffsetY = cy;
             c.rowIndicatorOffsetX = rx; c.rowIndicatorOffsetY = ry;
@@ -138,7 +204,7 @@ public class HotbarCyclerConfig {
             c.columnPreviewSlotWidth = columnWidth; c.columnPreviewSlotHeight = columnHeight;
             c.rowIndicatorSquareW = rowWidth; c.rowIndicatorSquareH = rowHeight;
             c.inventoryOverlaySlotSize = size; c.inventoryOverlaySlotsPerRow = columns;
-            c.inventoryOverlayHotbarPadding = padding; c.gap = spacing;
+            c.inventoryOverlayHotbarPadding = padding; c.gap = spacing; c.armorPos = armor; c.offhandPos = offhand;
             c.normalize();
         }
     }
@@ -148,13 +214,14 @@ public class HotbarCyclerConfig {
                 inventoryOverlayOffsetX, inventoryOverlayOffsetY, columnScale, columnScaleY, rowScale, rowScaleY,
                 inventoryScale, inventoryScaleY, columnAnchor, rowAnchor, inventoryAnchor, verticalColumn, horizontalRow,
                 columnPreviewSlotWidth, columnPreviewSlotHeight, rowIndicatorSquareW, rowIndicatorSquareH,
-                inventoryOverlaySlotSize, inventoryOverlaySlotsPerRow, inventoryOverlayHotbarPadding, gap);
+                inventoryOverlaySlotSize, inventoryOverlaySlotsPerRow, inventoryOverlayHotbarPadding, gap, armorPos, offhandPos);
     }
 
     public boolean controller, modifier, wheel;
     public int duration = 3, locked, accent, promptStyle, gap = 2, grid = 4;
     public int columnBorder = 100, rowBorder = 100, inventoryBorder = 100;
     public Mode mode(HudPart part) {
+        if (vanillaOnly) return Mode.OFF;
         return switch (part) {
             case COLUMN -> columnMode;
             case ROW -> rowMode;
@@ -199,15 +266,26 @@ public class HotbarCyclerConfig {
         if (Files.exists(path)) {
             try (Reader r = Files.newBufferedReader(path)) {
                 HotbarCyclerConfig cfg = GSON.fromJson(r, HotbarCyclerConfig.class);
-                if (cfg != null) { cfg.normalize(); return cfg; }
+                if (cfg != null) {
+                    if (cfg.configRevision < 190) {
+                        cfg.hotbar = Bar.VANILLA;
+                        cfg.configRevision = 190;
+                    }
+                    cfg.normalize();
+
+                    return cfg; }
             } catch (IOException | com.google.gson.JsonParseException e) {
                 LOGGER.warn("Failed to load config, using defaults: {}", e.getMessage());
             }
         }
         HotbarCyclerConfig cfg = new HotbarCyclerConfig();
+        cfg.configRevision = 190;
+        cfg.applyTheme(Theme.DEFAULT);
         cfg.save();
         return cfg;
     }
+
+
 
     public void save() {
         try {
