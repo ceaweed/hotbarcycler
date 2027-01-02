@@ -38,7 +38,7 @@ public enum HudPart {
     public int slotWidth(HotbarCyclerConfig c) {
         return switch (this) {
             case COLUMN -> Math.max(16, c.columnPreviewSlotWidth);
-            case ROW -> Math.max(1, c.rowIndicatorSquareW);
+            case ROW -> c.docked() ? 6 : Math.max(1, c.rowIndicatorSquareW);
             case INVENTORY -> Math.max(16, c.inventoryOverlaySlotSize);
         };
     }
@@ -46,7 +46,7 @@ public enum HudPart {
     public int slotHeight(HotbarCyclerConfig c) {
         return switch (this) {
             case COLUMN -> Math.max(16, c.columnPreviewSlotHeight);
-            case ROW -> Math.max(1, c.rowIndicatorSquareH);
+            case ROW -> c.docked() ? 4 : Math.max(1, c.rowIndicatorSquareH);
             case INVENTORY -> slotWidth(c);
         };
     }
@@ -59,7 +59,7 @@ public enum HudPart {
         int w = slotWidth(c);
         return switch (this) {
             case COLUMN -> c.verticalColumn ? w : 3 * w + 4;
-            case ROW -> c.horizontalRow ? 4 * w + 6 : w;
+            case ROW -> c.horizontal() ? 4 * w + 6 : w;
             case INVENTORY -> 12 + Math.max(0, columns(c) - 1) * c.gap + columns(c) * w + (c.equipment ? w + 6 : 0);
         };
     }
@@ -68,7 +68,7 @@ public enum HudPart {
         int h = slotHeight(c);
         return switch (this) {
             case COLUMN -> c.verticalColumn ? 3 * h + 4 : h;
-            case ROW -> c.horizontalRow ? h : 4 * h + 6;
+            case ROW -> c.horizontal() ? h : 4 * h + 6;
             case INVENTORY -> 18 + 2 * c.gap + 4 * h + (c.totals ? 13 : 0) + Math.max(0, c.inventoryOverlayHotbarPadding);
         };
     }
@@ -119,6 +119,11 @@ public enum HudPart {
     }
 
     public Box box(HotbarCyclerConfig c, int sw, int sh) {
+        if (this == ROW && c.docked()) {
+            int w = baseWidth(c), h = baseHeight(c);
+            int x = c.rowDock == HotbarCyclerConfig.Dock.LEFT ? sw / 2 - 91 - w - c.dockGap : sw / 2 + 91 + c.dockGap;
+            return new Box(limit(x, sw-w), Math.max(0, sh-h), w, h, 1, 1);
+        }
         float scale = switch (this) {
             case COLUMN -> c.columnScale;
             case ROW -> c.rowScale;
@@ -153,7 +158,17 @@ public enum HudPart {
         return Math.max(.5f, Math.min(4f, value));
     }
 
+    // Only direct manipulation detaches. Choosing Free in the menu restores the old layout.
+    public void detach(HotbarCyclerConfig c) {
+        if (this != ROW || !c.docked()) return;
+        c.rowDock = HotbarCyclerConfig.Dock.FREE;
+        c.horizontalRow = false;
+        c.rowIndicatorSquareW = 6;
+        c.rowIndicatorSquareH = 4;
+    }
+
     public void place(HotbarCyclerConfig c, int sw, int sh, int x, int y, float sx, float sy) {
+        detach(c);
         switch (this) {
             case COLUMN -> { c.columnScale = sx; c.columnScaleY = sy; }
             case ROW -> { c.rowScale = sx; c.rowScaleY = sy; }
